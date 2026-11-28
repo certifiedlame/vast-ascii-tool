@@ -379,6 +379,7 @@ const plainMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.55
 const shadeMat = new THREE.MeshStandardMaterial({ color:0xdddddd, roughness:0.55, metalness:0 });
 const texMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.6, metalness:0 });
 let userTex = null;
+let modelFlipY = true;   // glTF models use unflipped textures
 
 // Normal + linear depth pass (handles skinned / morphed meshes too)
 const ndMat = new THREE.ShaderMaterial({
@@ -389,7 +390,13 @@ const ndMat = new THREE.ShaderMaterial({
     #include <morphtarget_pars_vertex>
     #include <skinning_pars_vertex>
     varying vec3 vN; varying float vZ;
+    #ifdef ALPHA_MAP_TEST
+      uniform mat3 uvT; varying vec2 vMUv;
+    #endif
     void main() {
+      #ifdef ALPHA_MAP_TEST
+        vMUv = (uvT * vec3(uv, 1.0)).xy;
+      #endif
       #include <beginnormal_vertex>
       #include <morphnormal_vertex>
       #include <skinbase_vertex>
@@ -403,11 +410,51 @@ const ndMat = new THREE.ShaderMaterial({
     }`,
   fragmentShader: /* glsl */`
     uniform float far; varying vec3 vN; varying float vZ;
+    #ifdef ALPHA_MAP_TEST
+      uniform sampler2D map; uniform float alphaCut; varying vec2 vMUv;
+    #endif
     void main() {
+      #ifdef ALPHA_MAP_TEST
+        if (texture2D(map, vMUv).a < alphaCut) discard;
+      #endif
       vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
       gl_FragColor = vec4(n, clamp(vZ / far, 0.0, 0.999));
     }`,
 });
+
+// Normal/depth and lighting-only passes swap each mesh's material for a variant that keeps
+// its alpha cut-out (so transparent texture areas stay see-through in every pass).
+const variantCache = new WeakMap();
+const needsAlpha = m => !!(m && m.map && (m.alphaTest > 0 || m.transparent));
+function variantsFor(mat) {
+  let v = variantCache.get(mat);
+  if (v) return v;
+  const cut = mat.alphaTest > 0 ? mat.alphaTest : 0.5;
+  const nd = ndMat.clone();
+  nd.defines = { ALPHA_MAP_TEST:1 };
+  nd.uniforms.far = ndMat.uniforms.far;
+  nd.uniforms.map = { value:mat.map };
+  nd.uniforms.alphaCut = { value:cut };
+  nd.uniforms.uvT = { value:mat.map.matrix };
+  const shade = shadeMat.clone();
+  shade.map = mat.map; shade.alphaTest = cut; shade.side = mat.side;
+  shade.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
+    '#ifdef USE_MAP\n diffuseColor.a *= texture2D( map, vMapUv ).a;\n#endif'); };
+  shade.customProgramCacheKey = () => 'shade-alpha-only';
+  v = { nd, shade };
+  variantCache.set(mat, v);
+  return v;
+}
+function withPassMaterials(kind, fn) {
+  const base = kind === 'nd' ? ndMat : shadeMat, swapped = [];
+  const pick = m => { if (!needsAlpha(m)) return base; m.map.updateMatrix(); return variantsFor(m)[kind]; };
+  scene.traverse(o => {
+    if (!o.isMesh || !o.layers.isEnabled(0)) return;
+    swapped.push([o, o.material]);
+    o.material = Array.isArray(o.material) ? o.material.map(pick) : pick(o.material);
+  });
+  try { fn(); } finally { for (const [o, m] of swapped) o.material = m; }
+}
 
 // Render targets
 const mkRT = (type, filter, depth = true) => {
@@ -832,7 +879,7 @@ function setModel(obj, animClips = []) {
   if (current) spinner.remove(current);
   if (mixer) { mixer.stopAllAction(); mixer = null; }
   obj.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(obj);
+  const box = new THREE.Box3().setFromObject(obj, true);   // precise: follows bones for rigged meshes
   const sphere = box.getBoundingSphere(new THREE.Sphere());
   const scale = 1.25 / (sphere.radius || 1);
   const pivot = new THREE.Group();
@@ -853,6 +900,7 @@ function setModel(obj, animClips = []) {
   obj.traverse(o => { if (o.isMesh) { o.userData.partMat = new THREE.MeshStandardMaterial({ roughness:0.5 }); parts.push(o); } });
   assignPartColors();
   applyMaterials();
+  fixTexturesWhenLoaded(obj);
 }
 const escapeHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
 
@@ -993,7 +1041,6 @@ const splatMat = new THREE.ShaderMaterial({
   blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
   side: THREE.DoubleSide,
 });
-const depthOnlyMat = new THREE.MeshBasicMaterial({ colorWrite:false, side:THREE.DoubleSide });
 const splatLinks = [];   // { splat, src }
 let splatCount = 0, splatTimer = 0, splatRetries = 0;
 
@@ -1010,7 +1057,10 @@ function texData(tex) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const x = c.getContext('2d', { willReadFrequently:true });
     x.drawImage(img, 0, 0, w, h);
-    const d = { data:x.getImageData(0, 0, w, h).data, w, h };
+    const data = x.getImageData(0, 0, w, h).data;
+    let clear = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] < 128) clear++;
+    const d = { data, w, h, srcW:iw, srcH:ih, hasAlpha:clear > (w * h) * 0.002 };
     texCache.set(tex.uuid, d);
     return d;
   } catch { return null; }
@@ -1037,7 +1087,40 @@ function surfaceColor(mesh, matIndex, u, v, vc, out) {
     } else if (!texCache.has(map.uuid)) out.pending = true;
   }
   if (vc && mat && mat.vertexColors) { r *= toSRGB(vc[0]); g *= toSRGB(vc[1]); b *= toSRGB(vc[2]); }
-  out.r = r; out.g = g; out.b = b;
+  out.r = r; out.g = g; out.b = b; out.a = 1;
+  if (map && u !== null && needsAlpha(mat)) {
+    const d = texData(map);
+    if (d) {
+      const uv = new THREE.Vector2(u, v).applyMatrix3(map.matrix);
+      let tu = uv.x - Math.floor(uv.x), tv = uv.y - Math.floor(uv.y);
+      if (map.flipY) tv = 1 - tv;
+      out.a = d.data[(Math.min(d.h - 1, Math.floor(tv * d.h)) * d.w + Math.min(d.w - 1, Math.floor(tu * d.w))) * 4 + 3] / 255;
+    }
+  }
+}
+
+// Small textures are pixel art: sample them without smoothing. Textures with transparent
+// areas get an alpha cut-out when the loader didn't set one (common with FBX), so hidden
+// overlay layers don't show the junk colours stored under transparent pixels.
+function fixTextures(obj) {
+  let pending = false;
+  obj.traverse(o => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.userData.ownMat || o.material)) {
+      if (!m || !m.map) continue;
+      const t = m.map, d = texData(t);
+      if (!d) { pending = true; continue; }
+      if (Math.max(d.srcW, d.srcH) <= 256 && t.magFilter !== THREE.NearestFilter) {
+        t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+      }
+      if (d.hasAlpha && !(m.alphaTest > 0) && !m.transparent) { m.alphaTest = 0.5; m.needsUpdate = true; }
+    }
+  });
+  return pending;
+}
+function fixTexturesWhenLoaded(obj, tries = 0) {
+  if (fixTextures(obj) && tries < 30) setTimeout(() => fixTexturesWhenLoaded(obj, tries + 1), 250);
+  else scheduleSplats();
 }
 
 function clearSplats() {
@@ -1081,7 +1164,7 @@ function buildSplats() {
     const spacing = Math.sqrt(m.total / N);
     const iPos = new Float32Array(N * 3), iNormal = new Float32Array(N * 3), iColor = new Float32Array(N * 3);
     const iScale = new Float32Array(N), iSeed = new Float32Array(N);
-    for (let k = 0; k < N; k++) {
+    for (let k = 0, miss = 0; k < N; k++) {
       // pick a triangle by area (binary search on cumulative areas)
       const r = Math.random() * m.total;
       let lo = 0, hi = m.triCount - 1;
@@ -1105,6 +1188,7 @@ function buildSplats() {
       let matIndex = 0;
       if (groups) { const vi = t * 3; const gr = groups.find(gg => vi >= gg.start && vi < gg.start + gg.count); if (gr) matIndex = gr.materialIndex || 0; }
       surfaceColor(m.o, matIndex, u, v, vc, col);
+      if (col.a < 0.5 && miss < N * 4) { miss++; k--; continue; }   // transparent texel: sample elsewhere
       iPos.set([p.x, p.y, p.z], k * 3); iNormal.set([n.x, n.y, n.z], k * 3); iColor.set([col.r, col.g, col.b], k * 3);
       iScale[k] = spacing * (1 - S.splatJitter * 0.7 + Math.random() * S.splatJitter * 1.4);
       iSeed[k] = Math.random();
@@ -1141,11 +1225,10 @@ function renderSplats() {
   renderer.setRenderTarget(rtSplat);
   renderer.setClearColor(0x000000, 0); renderer.clear();
   // depth prepass with the real meshes so splats on the far side are hidden
-  scene.overrideMaterial = depthOnlyMat;
   floor.visible = false;
   renderer.autoClear = false;
-  renderer.render(scene, camera);
-  scene.overrideMaterial = null;
+  withPassMaterials('nd', () => renderer.render(scene, camera));
+  renderer.clear(true, false, false);                  // keep the depth, drop the colour
   camera.layers.set(SPLAT_LAYER);
   renderer.render(scene, camera);
   camera.layers.set(0);
@@ -1181,6 +1264,7 @@ async function loadFiles(list) {
   });
   const url = urls[main.name.toLowerCase()];
   const ext = extOf(main);
+  modelFlipY = !(ext === 'glb' || ext === 'gltf');
   toast(`Loading ${main.name}…`);
   try {
     let obj, anims = [];
@@ -1222,6 +1306,14 @@ function loadTexture(file) {
   new THREE.TextureLoader().load(url, tex => {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    // glTF UVs expect an unflipped image; match whatever the model's own textures use
+    let flip = modelFlipY;
+    current?.traverse(o => { if (o.isMesh) for (const m of [].concat(o.userData.ownMat)) if (m && m.map) flip = m.map.flipY; });
+    tex.flipY = flip;
+    const img = tex.image;
+    if (Math.max(img.width, img.height) <= 256) { tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; }
+    const d = texData(tex);
+    texMat.alphaTest = d && d.hasAlpha ? 0.5 : 0;
     tex.repeat.set(S.texRepeat, S.texRepeat);
     if (userTex) userTex.dispose();
     userTex = tex;
@@ -1262,7 +1354,7 @@ function applyState(st) {
 function onChange(k) {
   if (k === 'rampPreset' && S.rampPreset !== 'custom') S.ramp = RAMPS[S.rampPreset];
   if (k === 'ramp') S.rampPreset = Object.keys(RAMPS).find(n => RAMPS[n] === S.ramp) || 'custom';
-  if (k === 'shape' && S.shape !== 'file') setModel(primitive(S.shape));
+  if (k === 'shape' && S.shape !== 'file') { modelFlipY = true; setModel(primitive(S.shape)); }
   if (k === 'matMode') {
     if (S.matMode !== 'plain' && S.colorMode !== '1') S.colorMode = '1';
     if (S.matMode === 'texture' && !userTex) document.getElementById('texFile').click();
@@ -1335,11 +1427,6 @@ function randomLook() {
   st.chroma = rnd() < 0.25 ? rnd() * 0.5 : 0; st.vignette = rnd() * 0.8;
   st.grain = rnd() < 0.3 ? rnd() * 0.3 : 0; st.flicker = rnd() < 0.12 ? rnd() * 0.4 : 0;
   st.trails = rnd() < 0.18 ? 0.5 + rnd() * 0.4 : 0;
-  if (rnd() < 0.35) {                              // sometimes blend with gaussian splats
-    Object.assign(st, { splat:true, blendMode:pick(['0', '0', '1', '2', '3', '4', '5']), splatMix:0.6 + rnd() * 0.4,
-      splatSize:0.9 + rnd() * 1.2, splatRound:rnd() < 0.3, splatWobble:rnd() < 0.3 ? rnd() : 0, splatShade:rnd(), blendAnim:true, blendSpeed:0.3 + rnd() * 0.8 });
-    if (st.colorMode === '0' && rnd() < 0.5) st.matMode = 'parts';
-  }
   st.lightAz = Math.round(rnd() * 360 - 180); st.lightEl = Math.round(10 + rnd() * 60);
   st.contrast = +(0.9 + rnd() * 0.6).toFixed(2);
   applyState(st);
@@ -1489,10 +1576,8 @@ function frame() {
   // 1. lit colour  2. lighting-only shade (optional)  3. normals + depth
   renderer.setRenderTarget(rtColor); renderer.render(scene, camera);
   const useShade = S.lightOnly && S.matMode !== 'plain';
-  if (useShade) { scene.overrideMaterial = shadeMat; renderer.setRenderTarget(rtShade); renderer.render(scene, camera); }
-  scene.overrideMaterial = ndMat;
-  renderer.setRenderTarget(rtND); renderer.render(scene, camera);
-  scene.overrideMaterial = null;
+  if (useShade) withPassMaterials('shade', () => { renderer.setRenderTarget(rtShade); renderer.render(scene, camera); });
+  withPassMaterials('nd', () => { renderer.setRenderTarget(rtND); renderer.render(scene, camera); });
 
   // 4. choose a glyph per cell (+ animated background)
   const gu = glyphMat.uniforms;
