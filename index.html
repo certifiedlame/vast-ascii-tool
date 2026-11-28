@@ -1,0 +1,1250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ASCII 3D Viewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=IBM+Plex+Mono:wght@400;600&family=VT323&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0d0e10; --panel:#16171a; --text:#e6e6e3; --muted:#8a8b90;
+    --line:#2a2b30; --accent:#3dff7a; --field:#1e1f23;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--bg); color:var(--text); font:12px/1.4 "JetBrains Mono", ui-monospace, Consolas, monospace; display:flex; overflow:hidden; }
+  aside { width:310px; flex:none; background:var(--panel); border-right:1px solid var(--line); overflow-y:auto; padding:14px 16px 28px; }
+  body.hide-ui aside { display:none; }
+  main { flex:1; position:relative; min-width:0; }
+  #stage { position:absolute; inset:0; }
+  #view { display:block; width:100%; height:100%; touch-action:none; cursor:grab; }
+  #view:active { cursor:grabbing; }
+  h1 { font-size:14px; margin:0 0 2px; letter-spacing:.02em; }
+  .sub { color:var(--muted); margin:0 0 4px; }
+  details { border-top:1px solid var(--line); padding:10px 0 4px; }
+  summary { font-size:10.5px; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); font-weight:600; cursor:pointer; list-style:none; margin-bottom:8px; user-select:none; }
+  summary::-webkit-details-marker { display:none; }
+  summary::before { content:'▸ '; }
+  details[open] > summary::before { content:'▾ '; }
+  details:not([open]) > summary { margin-bottom:4px; }
+  .row { display:grid; grid-template-columns:1fr auto; gap:2px 8px; align-items:center; margin-bottom:7px; }
+  .row output { color:var(--muted); font-variant-numeric:tabular-nums; min-width:3.5em; text-align:right; }
+  .row input[type=range] { grid-column:1 / span 2; width:100%; accent-color:var(--accent); margin:0; }
+  .row select, .row input[type=text] { grid-column:1 / span 2; width:100%; }
+  select, input[type=text], button { font:inherit; color:var(--text); background:var(--field); border:1px solid var(--line); border-radius:5px; padding:5px 7px; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--muted); }
+  button.on { border-color:#ff4d4d; color:#ff8080; }
+  button.primary { border-color:var(--accent); color:var(--accent); }
+  .check { display:flex; align-items:center; gap:7px; margin-bottom:7px; cursor:pointer; }
+  .check input { accent-color:var(--accent); margin:0; }
+  .colors { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:8px; }
+  .colors label { display:flex; flex-direction:column; gap:3px; color:var(--muted); font-size:10.5px; }
+  input[type=color] { width:100%; height:26px; border:1px solid var(--line); border-radius:5px; background:var(--field); padding:1px; cursor:pointer; }
+  .btns { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px; }
+  .btns .wide { grid-column:1 / span 2; }
+  .hint { color:var(--muted); font-size:10.5px; margin:2px 0 8px; }
+  #parts { display:grid; grid-template-columns:1fr 1fr; gap:4px 8px; max-height:220px; overflow-y:auto; margin-bottom:8px; }
+  #parts label { display:flex; align-items:center; gap:6px; font-size:10.5px; color:var(--muted); min-width:0; }
+  #parts label span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #parts input { width:26px; height:20px; flex:none; }
+  #hud { position:absolute; left:10px; bottom:8px; color:var(--muted); font-size:10.5px; pointer-events:none; text-shadow:0 0 3px #000; }
+  #drop { position:absolute; inset:12px; border:2px dashed var(--accent); border-radius:10px; display:none; align-items:center; justify-content:center; text-align:center; font-size:15px; color:var(--accent); background:rgba(0,0,0,.6); pointer-events:none; }
+  body.dragging #drop { display:flex; }
+  #toast { position:absolute; top:10px; left:50%; transform:translateX(-50%); background:var(--panel); border:1px solid var(--line); padding:6px 12px; border-radius:6px; display:none; z-index:2; }
+  #toggleUi { position:absolute; top:8px; left:8px; opacity:.55; padding:3px 8px; }
+  #toggleUi:hover { opacity:1; }
+  body:not(.hide-ui) #toggleUi { display:none; }
+  @media (max-width:700px) {
+    body { flex-direction:column-reverse; }
+    aside { width:100%; height:45%; border-right:0; border-top:1px solid var(--line); }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<aside>
+  <h1>ASCII 3D Viewer</h1>
+  <p class="sub">Drop a model (with its .mtl / textures / .bin) or an image anywhere. Drag to orbit, scroll to zoom. H hides this panel, R randomizes.</p>
+
+  <details open><summary>Looks</summary>
+    <div class="row"><label>Preset</label><select id="lookSel"></select></div>
+    <div class="btns">
+      <button id="randAll" class="primary">🎲 Randomize look</button>
+      <button id="randCol">🎲 Colours only</button>
+    </div>
+    <div class="row"><label>My presets</label><select id="userSel"></select></div>
+    <div class="btns">
+      <button id="saveUser">Save current…</button>
+      <button id="delUser">Delete</button>
+      <button id="exportUser">Export .json</button>
+      <button id="importUser">Import .json</button>
+    </div>
+    <input type="file" id="importFile" accept=".json" hidden>
+  </details>
+
+  <details open><summary>Model</summary>
+    <div class="row"><label>Shape</label><select data-k="shape">
+      <option value="knot">Torus knot</option><option value="teapot">Teapot</option><option value="sphere">Sphere</option>
+      <option value="cube">Rounded cube</option><option value="ico">Icosahedron</option><option value="torus">Torus</option>
+      <option value="cluster">Cluster</option><option value="file" disabled>Loaded file</option>
+    </select></div>
+    <div class="btns"><button id="loadBtn" class="wide">Load model files…</button></div>
+    <input type="file" id="file" multiple accept=".glb,.gltf,.bin,.obj,.mtl,.fbx,.stl,.ply,.png,.jpg,.jpeg,.webp,.bmp,.gif" hidden>
+    <div class="row" id="animRow" style="display:none"><label>Animation</label><select id="anim"></select></div>
+    <div class="row"><label>Spin speed</label><output></output><input type="range" data-k="spin" min="-2" max="2" step="0.05"></div>
+    <label class="check"><input type="checkbox" data-k="floor"> Floor</label>
+  </details>
+
+  <details open><summary>Surface colour</summary>
+    <div class="row"><label>Material</label><select data-k="matMode">
+      <option value="own">Model's own materials &amp; textures</option>
+      <option value="plain">Plain (one colour)</option>
+      <option value="parts">Colour per part</option>
+      <option value="texture">Custom texture image</option>
+    </select></div>
+    <div id="plainBox" class="colors"><label>Object<input type="color" data-k="objColor"></label></div>
+    <div id="partsBox">
+      <div class="row"><label>Palette</label><select data-k="partPalette">
+        <option value="vivid">Vivid</option><option value="pastel">Pastel</option><option value="neon">Neon</option>
+        <option value="earth">Earth</option><option value="ocean">Ocean</option><option value="fire">Fire</option><option value="mono">One hue</option>
+      </select></div>
+      <div class="btns"><button id="shuffleParts" class="wide">🎲 Shuffle part colours</button></div>
+      <div id="parts"></div>
+    </div>
+    <div id="texBox">
+      <div class="btns"><button id="texBtn" class="wide">Load texture image…</button></div>
+      <input type="file" id="texFile" accept="image/*" hidden>
+      <div class="row"><label>Texture repeat</label><output></output><input type="range" data-k="texRepeat" min="0.25" max="8" step="0.25"></div>
+      <p class="hint">Meshes without UVs get box-projected coordinates.</p>
+    </div>
+    <label class="check"><input type="checkbox" data-k="lightOnly"> Character density from lighting only</label>
+    <p class="hint">Use “Model colours” colour mode to see these colours.</p>
+  </details>
+
+  <details open><summary>Characters</summary>
+    <div class="row"><label>Ramp</label><select data-k="rampPreset">
+      <option value="classic">Classic  .:-=+*#%@</option><option value="detailed">Detailed (70 chars)</option>
+      <option value="blocks">Blocks ░▒▓█</option><option value="dots">Dots ·•●</option>
+      <option value="minimal">Minimal .oO@</option><option value="binary">Binary 01</option>
+      <option value="slashes">Slashes ./|\#</option><option value="custom">Custom</option>
+    </select></div>
+    <div class="row"><input type="text" data-k="ramp" spellcheck="false" title="Dark to bright. The first character is used for empty space."></div>
+    <div class="row"><label>Font</label><select data-k="font">
+      <option value="'JetBrains Mono'">JetBrains Mono</option><option value="'IBM Plex Mono'">IBM Plex Mono</option>
+      <option value="'Space Mono'">Space Mono</option><option value="VT323">VT323 (terminal)</option>
+      <option value="Consolas, monospace">Consolas</option><option value="'Courier New', monospace">Courier New</option>
+    </select></div>
+    <div class="row"><label>Font size</label><output></output><input type="range" data-k="fontSize" min="5" max="36" step="1"></div>
+    <div class="row"><label>Character width</label><output></output><input type="range" data-k="charW" min="0.7" max="1.6" step="0.05"></div>
+    <div class="row"><label>Line height</label><output></output><input type="range" data-k="lineH" min="0.8" max="2" step="0.05"></div>
+    <label class="check"><input type="checkbox" data-k="bold"> Bold</label>
+    <label class="check"><input type="checkbox" data-k="crisp"> Crisp (no anti-aliasing)</label>
+    <label class="check"><input type="checkbox" data-k="keepDark"> Never leave surfaces blank</label>
+  </details>
+
+  <details><summary>Tone</summary>
+    <div class="row"><label>Contrast</label><output></output><input type="range" data-k="contrast" min="0.2" max="3" step="0.05"></div>
+    <div class="row"><label>Brightness</label><output></output><input type="range" data-k="brightness" min="-0.6" max="0.6" step="0.01"></div>
+    <div class="row"><label>Gamma</label><output></output><input type="range" data-k="gamma" min="0.3" max="2.5" step="0.05"></div>
+    <div class="row"><label>Supersampling</label><output></output><input type="range" data-k="ss" min="1" max="4" step="1"></div>
+    <label class="check"><input type="checkbox" data-k="invert"> Invert</label>
+  </details>
+
+  <details><summary>Edges</summary>
+    <label class="check"><input type="checkbox" data-k="edges"> Draw outlines with edge characters</label>
+    <div class="row"><input type="text" data-k="edgeChars" spellcheck="false" maxlength="4" title="Four characters: vertical, horizontal, rising diagonal, falling diagonal"></div>
+    <div class="row"><label>Threshold</label><output></output><input type="range" data-k="edgeThresh" min="0.1" max="3" step="0.05"></div>
+    <div class="row"><label>Depth sensitivity</label><output></output><input type="range" data-k="depthW" min="0" max="60" step="1"></div>
+    <div class="row"><label>Crease sensitivity</label><output></output><input type="range" data-k="normalW" min="0" max="3" step="0.05"></div>
+  </details>
+
+  <details><summary>Light</summary>
+    <div class="row"><label>Direction</label><output></output><input type="range" data-k="lightAz" min="-180" max="180" step="1"></div>
+    <div class="row"><label>Height</label><output></output><input type="range" data-k="lightEl" min="-80" max="85" step="1"></div>
+    <div class="row"><label>Key light</label><output></output><input type="range" data-k="keyI" min="0" max="6" step="0.05"></div>
+    <div class="row"><label>Rim light</label><output></output><input type="range" data-k="rimI" min="0" max="6" step="0.05"></div>
+    <div class="row"><label>Ambient</label><output></output><input type="range" data-k="ambI" min="0" max="3" step="0.05"></div>
+    <label class="check"><input type="checkbox" data-k="lightFollow"> Light follows camera</label>
+  </details>
+
+  <details open><summary>Colour</summary>
+    <div class="row"><label>Mode</label><select data-k="colorMode">
+      <option value="0">Single colour</option><option value="1">Model colours</option><option value="2">Gradient (shadow → light)</option>
+    </select></div>
+    <div class="colors">
+      <label>Text<input type="color" data-k="fg"></label>
+      <label>Shadow<input type="color" data-k="fg2"></label>
+      <label>Background<input type="color" data-k="bg"></label>
+    </div>
+    <div class="row"><label>Saturation</label><output></output><input type="range" data-k="sat" min="0" max="2.5" step="0.05"></div>
+    <label class="check"><input type="checkbox" data-k="normColor"> Full-brightness model colours</label>
+  </details>
+
+  <details open><summary>Animated background</summary>
+    <div class="row"><label>Pattern</label><select data-k="bgMode">
+      <option value="0">None</option><option value="1">Digital rain</option><option value="2">Twinkling stars</option>
+      <option value="3">Drifting noise</option><option value="4">Plasma</option><option value="5">Ripples</option>
+      <option value="6">Moving grid</option><option value="7">Scan bars</option><option value="8">Warp tunnel</option>
+    </select></div>
+    <div class="row"><input type="text" data-k="bgRamp" spellcheck="false" placeholder="Characters (empty = use the main ramp)"></div>
+    <div class="colors"><label>Pattern colour<input type="color" data-k="bgFx"></label></div>
+    <div class="row"><label>Opacity</label><output></output><input type="range" data-k="bgAlpha" min="0" max="1" step="0.01"></div>
+    <div class="row"><label>Speed</label><output></output><input type="range" data-k="bgSpeed" min="0" max="4" step="0.05"></div>
+    <div class="row"><label>Scale</label><output></output><input type="range" data-k="bgScale" min="0.3" max="3" step="0.05"></div>
+    <div class="row"><label>Density</label><output></output><input type="range" data-k="bgDensity" min="0.05" max="1" step="0.01"></div>
+  </details>
+
+  <details open><summary>Post effects</summary>
+    <div class="row"><label>Glow</label><output></output><input type="range" data-k="glow" min="0" max="3" step="0.05"></div>
+    <div class="row"><label>Glow softness</label><output></output><input type="range" data-k="glowRadius" min="0.3" max="4" step="0.05"></div>
+    <div class="row"><label>Trails</label><output></output><input type="range" data-k="trails" min="0" max="0.97" step="0.01"></div>
+    <div class="row"><label>Scanlines</label><output></output><input type="range" data-k="scan" min="0" max="1" step="0.01"></div>
+    <div class="row"><label>Scanline size</label><output></output><input type="range" data-k="scanSize" min="1" max="8" step="0.5"></div>
+    <div class="row"><label>CRT curve</label><output></output><input type="range" data-k="curve" min="0" max="1" step="0.01"></div>
+    <div class="row"><label>Colour fringing</label><output></output><input type="range" data-k="chroma" min="0" max="1.5" step="0.01"></div>
+    <div class="row"><label>Vignette</label><output></output><input type="range" data-k="vignette" min="0" max="1.5" step="0.01"></div>
+    <div class="row"><label>Grain</label><output></output><input type="range" data-k="grain" min="0" max="1" step="0.01"></div>
+    <div class="row"><label>Flicker</label><output></output><input type="range" data-k="flicker" min="0" max="1" step="0.01"></div>
+  </details>
+
+  <details><summary>Camera</summary>
+    <div class="row"><label>Field of view</label><output></output><input type="range" data-k="fov" min="10" max="90" step="1"></div>
+    <div class="btns"><button id="resetCam" class="wide">Reset view</button></div>
+  </details>
+
+  <details open><summary>Export</summary>
+    <div class="btns">
+      <button id="pngBtn">Save PNG</button>
+      <button id="recBtn">Record video</button>
+      <button id="copyBtn">Copy text</button>
+      <button id="txtBtn">Save .txt</button>
+    </div>
+    <p class="hint">Text export copies the current frame as plain characters.</p>
+  </details>
+</aside>
+<main>
+  <div id="stage"><canvas id="view"></canvas></div>
+  <button id="toggleUi" title="Show panel (H)">☰</button>
+  <div id="hud"></div>
+  <div id="drop">Drop a model (plus its .mtl, .bin and texture files)<br>or an image to use as a texture</div>
+  <div id="toast"></div>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
+import { TeapotGeometry } from 'three/addons/geometries/TeapotGeometry.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+// ================================================================ presets + state
+const RAMPS = {
+  classic: ' .:-=+*#%@',
+  detailed: " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$",
+  blocks: ' ░▒▓█',
+  dots: ' ·•●',
+  minimal: ' .oO@',
+  binary: ' 01',
+  slashes: ' ./|\\#',
+};
+const PALETTES = {
+  vivid:  ['#ff4d4d','#ffb020','#ffe14d','#4dff88','#3dd6ff','#5b6bff','#c45bff','#ff5bc8'],
+  pastel: ['#ffb3ba','#ffdfba','#ffffba','#baffc9','#bae1ff','#d5baff','#ffbaf2','#c9f0e8'],
+  neon:   ['#ff2bd6','#00f0ff','#b6ff00','#ff8a00','#7a5cff','#ff3860','#00ffa3','#fff200'],
+  earth:  ['#c97b4a','#8fa36b','#d9b56f','#6e8b9e','#a65e5e','#e0d3b8','#7d6a55','#9fb8a0'],
+  ocean:  ['#0b6e99','#14a3c7','#52d1dc','#a7ece9','#2f4b7c','#00b4a0','#7fd8be','#e0fbfc'],
+  fire:   ['#ff3d00','#ff7b00','#ffb700','#ffe066','#d00000','#9d0208','#ff8fab','#fff3b0'],
+  mono:   null, // generated from the text colour hue
+};
+const LOOK_BASE = {
+  colorMode:'0', invert:false, rampPreset:'classic', ramp:RAMPS.classic, font:"'JetBrains Mono'", bold:false, crisp:false,
+  edges:true, edgeChars:'|-/\\', sat:1, normColor:true,
+  bgMode:'0', bgRamp:'', bgFx:'#3dff7a', bgAlpha:0.35, bgSpeed:1, bgScale:1, bgDensity:0.5,
+  glow:0, glowRadius:1, trails:0, scan:0, scanSize:3, curve:0, chroma:0, vignette:0, grain:0, flicker:0,
+};
+const LOOKS = {
+  terminal:  { name:'Digital rain terminal', fg:'#3dff7a', fg2:'#0d4a22', bg:'#020703', bgMode:'1', bgRamp:'01<>[]{}=+*#', bgFx:'#1fae4e', bgAlpha:0.55, bgDensity:0.65, glow:0.9, glowRadius:1.2, scan:0.2, vignette:0.6 },
+  amberCrt:  { name:'Amber CRT', fg:'#ffb000', fg2:'#4a2e00', bg:'#0a0600', font:'VT323', curve:0.35, scan:0.45, scanSize:3, glow:1.0, vignette:0.8, chroma:0.3, flicker:0.25, grain:0.12, bgMode:'7', bgFx:'#ffb000', bgAlpha:0.14 },
+  neon:      { name:'Neon parts', matMode:'parts', partPalette:'neon', lightOnly:true, colorMode:'1', sat:1.3, bg:'#05030a', glow:1.4, glowRadius:1.6, bgMode:'4', bgFx:'#3a1d6e', bgAlpha:0.45, rampPreset:'detailed', ramp:RAMPS.detailed, vignette:0.5 },
+  blueprint: { name:'Blueprint', fg:'#a8d8ff', fg2:'#1f4a7a', bg:'#0b2340', bgMode:'6', bgFx:'#3a6fa8', bgAlpha:0.5, bgScale:1.2, bgSpeed:0.3, glow:0.3, vignette:0.3 },
+  paper:     { name:'Ink on paper', fg:'#1a1a1a', fg2:'#8a8070', bg:'#efe9dc', invert:true, font:"'IBM Plex Mono'", grain:0.35, vignette:0.35, glow:0.3, glowRadius:0.8 },
+  sunset:    { name:'Sunset stars', colorMode:'2', fg:'#ffd36b', fg2:'#b0287a', bg:'#0b0612', bgMode:'2', bgFx:'#ffe9b0', bgAlpha:0.85, bgDensity:0.7, glow:1.1, glowRadius:1.4, vignette:0.5 },
+  blocks:    { name:'Retro blocks', rampPreset:'blocks', ramp:RAMPS.blocks, edges:false, crisp:true, font:'VT323', colorMode:'2', fg:'#7cf2ff', fg2:'#173a66', bg:'#06080f', scan:0.35, curve:0.2, glow:0.6, bgMode:'5', bgFx:'#1c3e66', bgAlpha:0.5 },
+  ghost:     { name:'Ghost trails', colorMode:'2', fg:'#e8e8ff', fg2:'#333366', bg:'#04040a', trails:0.85, glow:1.0, glowRadius:2, bgMode:'3', bgFx:'#2a2a55', bgAlpha:0.55, bgSpeed:0.6 },
+  warp:      { name:'Hyperspace', colorMode:'2', fg:'#ffffff', fg2:'#3b6cff', bg:'#000005', bgMode:'8', bgFx:'#8fb3ff', bgAlpha:0.7, bgSpeed:1.5, glow:1.2, glowRadius:1.5, chroma:0.4, vignette:0.6, rampPreset:'minimal', ramp:RAMPS.minimal },
+  model:     { name:'Model colours', matMode:'own', colorMode:'1', bg:'#060606', glow:0.5 },
+  clean:     { name:'Clean white', fg:'#ececec', fg2:'#333333', bg:'#000000' },
+};
+const S = {
+  shape:'knot', spin:0.35, floor:false,
+  matMode:'own', objColor:'#ffffff', partPalette:'vivid', texRepeat:1, lightOnly:true,
+  rampPreset:'classic', ramp:RAMPS.classic, font:"'JetBrains Mono'", fontSize:12, charW:1, lineH:1.2,
+  bold:false, crisp:false, keepDark:false,
+  contrast:1.15, brightness:0, gamma:1, ss:2, invert:false,
+  edges:true, edgeChars:'|-/\\', edgeThresh:1, depthW:12, normalW:1.6,
+  lightAz:-40, lightEl:35, keyI:2.6, rimI:1.2, ambI:0.35, lightFollow:true,
+  colorMode:'0', fg:'#3dff7a', fg2:'#0d4a22', bg:'#030805', sat:1, normColor:true,
+  bgMode:'0', bgRamp:'', bgFx:'#3dff7a', bgAlpha:0.35, bgSpeed:1, bgScale:1, bgDensity:0.5,
+  glow:0.6, glowRadius:1, trails:0, scan:0, scanSize:3, curve:0, chroma:0, vignette:0.3, grain:0, flicker:0,
+  fov:35,
+};
+const REBUILD = new Set(['ramp','rampPreset','font','fontSize','charW','lineH','bold','edgeChars','bgRamp','ss']);
+
+// ================================================================ renderer + scene
+const canvas = document.getElementById('view');
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:false, preserveDrawingBuffer:true });
+renderer.setClearColor(0x000000, 1);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(S.fov, 1, 0.05, 60);
+const HOME = new THREE.Vector3(0, 0.55, 4.4);
+camera.position.copy(HOME);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x303030, S.ambI);
+const keyLight = new THREE.DirectionalLight(0xffffff, S.keyI);
+const rimLight = new THREE.DirectionalLight(0xffffff, S.rimI);
+scene.add(hemi, keyLight, rimLight);
+
+const spinner = new THREE.Group();
+scene.add(spinner);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(2, 64).rotateX(-Math.PI/2),
+  new THREE.MeshStandardMaterial({ color:0x4a4a4a, roughness:1 }));
+floor.visible = false;
+scene.add(floor);
+
+const plainMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.55, metalness:0 });
+const shadeMat = new THREE.MeshStandardMaterial({ color:0xdddddd, roughness:0.55, metalness:0 });
+const texMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.6, metalness:0 });
+let userTex = null;
+
+// Normal + linear depth pass (handles skinned / morphed meshes too)
+const ndMat = new THREE.ShaderMaterial({
+  side: THREE.DoubleSide,
+  uniforms: { far:{ value:camera.far } },
+  vertexShader: /* glsl */`
+    #include <common>
+    #include <morphtarget_pars_vertex>
+    #include <skinning_pars_vertex>
+    varying vec3 vN; varying float vZ;
+    void main() {
+      #include <beginnormal_vertex>
+      #include <morphnormal_vertex>
+      #include <skinbase_vertex>
+      #include <skinnormal_vertex>
+      #include <defaultnormal_vertex>
+      #include <begin_vertex>
+      #include <morphtarget_vertex>
+      #include <skinning_vertex>
+      #include <project_vertex>
+      vN = transformedNormal; vZ = -mvPosition.z;
+    }`,
+  fragmentShader: /* glsl */`
+    uniform float far; varying vec3 vN; varying float vZ;
+    void main() {
+      vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+      gl_FragColor = vec4(n, clamp(vZ / far, 0.0, 0.999));
+    }`,
+});
+
+// Render targets
+const mkRT = (type, filter, depth = true) => {
+  const rt = new THREE.WebGLRenderTarget(1, 1, { type, minFilter:filter, magFilter:filter, depthBuffer:depth, generateMipmaps:false });
+  return rt;
+};
+const rtColor  = mkRT(THREE.HalfFloatType, THREE.NearestFilter);
+const rtShade  = mkRT(THREE.HalfFloatType, THREE.NearestFilter);
+const rtND     = mkRT(THREE.HalfFloatType, THREE.NearestFilter);
+const rtGlyph  = mkRT(THREE.UnsignedByteType, THREE.NearestFilter, false);
+const rtScreen = mkRT(THREE.UnsignedByteType, THREE.LinearFilter, false);
+const rtTrail  = [mkRT(THREE.UnsignedByteType, THREE.LinearFilter, false), mkRT(THREE.UnsignedByteType, THREE.LinearFilter, false)];
+const rtGlowA  = mkRT(THREE.HalfFloatType, THREE.LinearFilter, false);
+const rtGlowB  = mkRT(THREE.HalfFloatType, THREE.LinearFilter, false);
+let trailIdx = 0, trailReset = true;
+
+// ================================================================ shaders
+const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const quadVert = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+const HASH = /* glsl */`
+  float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+  float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y); }
+  float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * vnoise(p); p *= 2.03; a *= 0.5; } return v; }
+`;
+
+const glyphMat = new THREE.ShaderMaterial({
+  uniforms: {
+    tColor:{value:rtColor.texture}, tShade:{value:rtShade.texture}, tND:{value:rtND.texture},
+    grid:{value:new THREE.Vector2(1,1)}, cellAspect:{value:2}, useShade:{value:0},
+    ss:{value:2}, rampLen:{value:10}, minIdx:{value:0},
+    contrast:{value:1}, brightness:{value:0}, gamma:{value:1}, invert:{value:0},
+    edgeOn:{value:1}, edgeThresh:{value:1}, depthW:{value:1}, normalW:{value:1},
+    time:{value:0}, bgMode:{value:0}, bgStart:{value:14}, bgLen:{value:10}, bgScale:{value:1}, bgDensity:{value:0.5},
+  },
+  vertexShader: quadVert,
+  fragmentShader: /* glsl */`
+    precision highp float;
+    uniform sampler2D tColor, tShade, tND; uniform vec2 grid; uniform float cellAspect, useShade, ss, rampLen, minIdx;
+    uniform float contrast, brightness, gamma, invert, edgeOn, edgeThresh, depthW, normalW;
+    uniform float time, bgMode, bgStart, bgLen, bgScale, bgDensity;
+    varying vec2 vUv;
+    ${HASH}
+
+    // x = intensity 0..1, y = random glyph pick 0..1 (or -1 to pick glyph by intensity)
+    vec2 background(vec2 cell) {
+      float t = time;
+      vec2 q = vec2(cell.x, cell.y * cellAspect);            // roughly square units
+      if (bgMode < 0.5) return vec2(0.0, -1.0);
+      if (bgMode < 1.5) {                                     // digital rain
+        float h = hash12(vec2(cell.x, 7.3));
+        if (hash12(vec2(cell.x, 91.7)) > bgDensity) return vec2(0.0, -1.0);
+        float speed = (0.6 + h * 1.4) * 9.0;
+        float len = (6.0 + hash12(vec2(cell.x, 3.1)) * 18.0) * bgScale;
+        float y = grid.y - 1.0 - cell.y;
+        float span = grid.y + len + 10.0;
+        float head = mod(t * speed + h * span * 7.0, span);
+        float d = floor(head) - y;
+        if (d < 0.0 || d > len) return vec2(0.0, -1.0);
+        float inten = d < 1.0 ? 1.0 : pow(1.0 - d / len, 1.4) * 0.85;
+        float pick = hash12(vec2(cell.x * 1.37 + floor(t * 4.0 + hash12(cell) * 9.0) * 17.1, cell.y));
+        return vec2(inten, pick);
+      }
+      if (bgMode < 2.5) {                                     // twinkling stars
+        float h = hash12(cell);
+        if (h > bgDensity * 0.12) return vec2(0.0, -1.0);
+        float tw = 0.5 + 0.5 * sin(t * (1.5 + h * 60.0) + h * 300.0);
+        return vec2(tw * tw, -1.0);
+      }
+      if (bgMode < 3.5) {                                     // drifting noise
+        float n = fbm(q * 0.05 / bgScale + vec2(t * 0.12, t * 0.05));
+        n = fbm(q * 0.05 / bgScale + vec2(n * 2.0, t * 0.08));
+        return vec2(clamp((n - (1.0 - bgDensity) * 0.75) / 0.35, 0.0, 1.0), -1.0);
+      }
+      if (bgMode < 4.5) {                                     // plasma
+        vec2 p = q * 0.045 / bgScale;
+        float v = sin(p.x * 2.0 + t) + sin(p.y * 2.6 - t * 1.3) + sin((p.x + p.y) * 1.7 + t * 0.7)
+                + sin(length(p - vec2(grid.x, grid.y * cellAspect) * 0.0225) * 3.0 - t);
+        v = 0.5 + 0.5 * sin(v * 1.6);
+        return vec2(clamp(v * bgDensity * 1.4, 0.0, 1.0), -1.0);
+      }
+      if (bgMode < 5.5) {                                     // ripples
+        float d = length(q - vec2(grid.x, grid.y * cellAspect) * 0.5);
+        float v = pow(0.5 + 0.5 * sin(d * 0.5 / bgScale - t * 3.0), 3.0);
+        return vec2(clamp(v * bgDensity * 1.6, 0.0, 1.0), -1.0);
+      }
+      if (bgMode < 6.5) {                                     // moving grid
+        float s = floor(6.0 * bgScale) + 2.0;
+        float gx = mod(q.x, s * cellAspect * 0.5 + 1.0);
+        float gy = mod(cell.y + floor(t * 4.0), s);
+        float v = (gx < 1.0 || gy < 1.0) ? 1.0 : 0.0;
+        if (gx < 1.0 && gy < 1.0) v = 1.0; else v *= 0.6;
+        return vec2(v * bgDensity, -1.0);
+      }
+      if (bgMode < 7.5) {                                     // scan bars
+        float y = cell.y / grid.y;
+        float v = pow(0.5 + 0.5 * sin(y * 18.0 / bgScale + t * 2.0), 6.0);
+        v = max(v, step(0.985, hash12(vec2(floor(t * 8.0), cell.y))) * 0.8);
+        return vec2(v * bgDensity * 1.5, -1.0);
+      }
+      // warp tunnel
+      vec2 c = q - vec2(grid.x, grid.y * cellAspect) * 0.5;
+      float ang = atan(c.y, c.x), rad = length(c);
+      float lane = floor(ang * 48.0 / 6.2831 * bgScale + 48.0);
+      float h = hash12(vec2(lane, 4.0));
+      if (h > bgDensity) return vec2(0.0, -1.0);
+      float z = fract(h * 13.0 + t * (0.3 + h * 0.6));
+      float headR = z * z * length(vec2(grid.x, grid.y * cellAspect)) * 0.6;
+      float dr = headR - rad;
+      float len = 2.0 + z * 14.0;
+      if (dr < 0.0 || dr > len) return vec2(0.0, -1.0);
+      return vec2((1.0 - dr / len) * (0.3 + z), -1.0);
+    }
+
+    void main() {
+      vec2 px = 1.0 / grid;
+      vec2 cell = floor(vUv * grid);
+      vec2 uv = (cell + 0.5) * px;
+
+      // average the supersampled buffers over this cell
+      vec3 c = vec3(0.0), sh = vec3(0.0); float cnt = 0.0; vec2 tpx = px / ss;
+      for (int i = 0; i < 4; i++) { if (float(i) >= ss) break;
+        for (int j = 0; j < 4; j++) { if (float(j) >= ss) break;
+          vec2 su = cell * px + (vec2(float(i), float(j)) + 0.5) * tpx;
+          c += texture2D(tColor, su).rgb;
+          if (useShade > 0.5) sh += texture2D(tShade, su).rgb;
+          cnt += 1.0; } }
+      c = pow(max(c / cnt, 0.0), vec3(1.0 / 2.2));
+      vec3 lc = useShade > 0.5 ? pow(max(sh / cnt, 0.0), vec3(1.0 / 2.2)) : c;
+
+      vec4 nd = texture2D(tND, uv);
+      if (nd.a > 0.9985) {                                    // empty cell -> animated background
+        vec2 b = background(cell);
+        float idx = 0.0;
+        if (b.x > 0.03) {
+          float gi = b.y >= 0.0 ? 1.0 + floor(b.y * (bgLen - 1.0)) : floor(b.x * (bgLen - 1.0) + 0.5);
+          gi = min(gi, bgLen - 1.0);
+          if (gi > 0.0) idx = bgStart + gi;
+        }
+        gl_FragColor = vec4(idx / 255.0, b.x, 0.0, 0.0);
+        return;
+      }
+
+      float L = dot(lc, vec3(0.2126, 0.7152, 0.0722));
+      L = clamp((L - 0.5) * contrast + 0.5 + brightness, 0.0, 1.0);
+      L = pow(L, gamma);
+      if (invert > 0.5) L = 1.0 - L;
+      float idx = max(floor(L * (rampLen - 1.0) + 0.5), minIdx);
+
+      if (edgeOn > 0.5) {
+        vec3 gxN = vec3(0.0), gyN = vec3(0.0); float gxD = 0.0, gyD = 0.0, dSum = 0.0, iSum = 0.0, minDot = 1.0;
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+          vec4 s = texture2D(tND, uv + vec2(float(i), float(j)) * px);
+          float wx = float(i) * (j == 0 ? 2.0 : 1.0);
+          float wy = float(j) * (i == 0 ? 2.0 : 1.0);
+          gxN += s.rgb * wx; gyN += s.rgb * wy; gxD += s.a * wx; gyD += s.a * wy; dSum += s.a;
+          iSum += 1.0 / max(s.a, 0.002);
+          if (s.a < 0.9985) minDot = min(minDot, dot(s.rgb, nd.rgb));
+        }
+        float dc = max(nd.a, 0.002);
+        // Laplacian of 1/depth is ~0 across flat surfaces in perspective: catches silhouettes/overlaps only
+        float depthEdge = abs(iSum - 9.0 / dc) * dc * depthW;
+        float creaseEdge = (1.0 - minDot) * normalW;
+        vec4 gx = vec4(gxN, gxD / dc * 4.0);
+        vec4 gy = vec4(gyN, gyD / dc * 4.0);
+        float E = dot(gx, gx), F = dot(gx, gy), G = dot(gy, gy);
+        bool farSide = nd.a > (dSum / 9.0) * 1.003;          // outline sits on the nearer surface
+        if (max(depthEdge, creaseEdge) > edgeThresh && !farSide) {
+          float a = degrees(0.5 * atan(2.0 * F, E - G));
+          float e = abs(a) < 22.5 ? 0.0 : (abs(a) > 67.5 ? 1.0 : (a > 0.0 ? 3.0 : 2.0));
+          idx = rampLen + e;
+        }
+      }
+      gl_FragColor = vec4(idx / 255.0, c);
+    }`,
+});
+
+const displayMat = new THREE.ShaderMaterial({
+  uniforms: {
+    tGlyph:{value:rtGlyph.texture}, tAtlas:{value:null}, grid:{value:new THREE.Vector2(1,1)},
+    cellPx:{value:new THREE.Vector2(8,16)}, offset:{value:new THREE.Vector2()},
+    nGlyphs:{value:14}, rampLen:{value:10}, bgStart:{value:14}, mode:{value:0}, crisp:{value:0},
+    fg:{value:new THREE.Vector3(1,1,1)}, fg2:{value:new THREE.Vector3()}, bg:{value:new THREE.Vector3()},
+    bgFx:{value:new THREE.Vector3()}, bgAlpha:{value:0.4}, bgMode:{value:0},
+    sat:{value:1}, normColor:{value:1},
+  },
+  vertexShader: quadVert,
+  fragmentShader: /* glsl */`
+    precision highp float;
+    uniform sampler2D tGlyph, tAtlas; uniform vec2 grid, cellPx, offset;
+    uniform float nGlyphs, rampLen, bgStart, mode, crisp, sat, normColor, bgAlpha, bgMode;
+    uniform vec3 fg, fg2, bg, bgFx;
+    void main() {
+      vec2 p = gl_FragCoord.xy - offset;
+      vec2 cell = floor(p / cellPx);
+      if (cell.x < 0.0 || cell.y < 0.0 || cell.x >= grid.x || cell.y >= grid.y) { gl_FragColor = vec4(bg, 1.0); return; }
+      vec2 local = (p - cell * cellPx) / cellPx;
+      vec4 g = texture2D(tGlyph, (cell + 0.5) / grid);
+      float idx = floor(g.r * 255.0 + 0.5);
+      float m = texture2D(tAtlas, vec2((idx + local.x) / nGlyphs, local.y)).r;
+      if (crisp > 0.5) m = step(0.5, m);
+      vec3 col = fg;
+      if (idx >= bgStart) {
+        col = bgFx;
+        if (bgMode > 0.5 && bgMode < 1.5 && g.g > 0.99) col = mix(bgFx, vec3(1.0), 0.65);  // rain heads
+        m *= bgAlpha * (0.35 + 0.65 * g.g);
+      } else if (mode > 0.5 && mode < 1.5) {
+        vec3 c = g.gba;
+        if (normColor > 0.5) c = c / max(max(c.r, max(c.g, c.b)), 0.08);
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        col = clamp(mix(vec3(l), c, sat), 0.0, 1.0);
+      } else if (mode > 1.5) {
+        float t = idx >= rampLen ? 1.0 : idx / max(rampLen - 1.0, 1.0);
+        col = mix(fg2, fg, t);
+      }
+      gl_FragColor = vec4(mix(bg, col, m), 1.0);
+    }`,
+});
+
+const trailMat = new THREE.ShaderMaterial({
+  uniforms: { tCur:{value:null}, tPrev:{value:null}, decay:{value:0.8}, bg:{value:new THREE.Vector3()}, reset:{value:1} },
+  vertexShader: quadVert,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tCur, tPrev; uniform float decay, reset; uniform vec3 bg; varying vec2 vUv;
+    void main() {
+      vec3 c = texture2D(tCur, vUv).rgb;
+      vec3 p = reset > 0.5 ? bg : bg + (texture2D(tPrev, vUv).rgb - bg) * decay;
+      gl_FragColor = vec4(length(c - bg) >= length(p - bg) ? c : p, 1.0);
+    }`,
+});
+
+const extractMat = new THREE.ShaderMaterial({
+  uniforms: { tSrc:{value:null}, px:{value:new THREE.Vector2()}, bg:{value:new THREE.Vector3()} },
+  vertexShader: quadVert,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tSrc; uniform vec2 px; uniform vec3 bg; varying vec2 vUv;
+    void main() {
+      vec3 c = texture2D(tSrc, vUv + px * vec2(-1.0, -1.0)).rgb + texture2D(tSrc, vUv + px * vec2(1.0, -1.0)).rgb
+             + texture2D(tSrc, vUv + px * vec2(-1.0, 1.0)).rgb + texture2D(tSrc, vUv + px * vec2(1.0, 1.0)).rgb;
+      gl_FragColor = vec4(c * 0.25 - bg, 1.0);   // signed: dark ink on light paper glows darker
+    }`,
+});
+
+const blurMat = new THREE.ShaderMaterial({
+  uniforms: { tSrc:{value:null}, dir:{value:new THREE.Vector2()} },
+  vertexShader: quadVert,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tSrc; uniform vec2 dir; varying vec2 vUv;
+    void main() {
+      vec3 c = texture2D(tSrc, vUv).rgb * 0.227027;
+      c += (texture2D(tSrc, vUv + dir * 1.3846).rgb + texture2D(tSrc, vUv - dir * 1.3846).rgb) * 0.3162162;
+      c += (texture2D(tSrc, vUv + dir * 3.2308).rgb + texture2D(tSrc, vUv - dir * 3.2308).rgb) * 0.0702703;
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+});
+
+const compositeMat = new THREE.ShaderMaterial({
+  uniforms: {
+    tSrc:{value:null}, tGlow:{value:rtGlowA.texture}, res:{value:new THREE.Vector2(1,1)},
+    glow:{value:0}, scan:{value:0}, scanSize:{value:3}, curve:{value:0}, chroma:{value:0},
+    vignette:{value:0}, grain:{value:0}, flicker:{value:0}, time:{value:0},
+  },
+  vertexShader: quadVert,
+  fragmentShader: /* glsl */`
+    precision highp float;
+    uniform sampler2D tSrc, tGlow; uniform vec2 res;
+    uniform float glow, scan, scanSize, curve, chroma, vignette, grain, flicker, time;
+    varying vec2 vUv;
+    ${HASH}
+    void main() {
+      vec2 uv = vUv;
+      if (curve > 0.0) {
+        vec2 c = uv * 2.0 - 1.0;
+        c *= 1.0 + curve * 0.18 * (c.yx * c.yx);
+        uv = c * 0.5 + 0.5;
+        if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+      }
+      vec3 col;
+      if (chroma > 0.0) {
+        vec2 d = (uv - 0.5) * chroma * 0.012;
+        col = vec3(texture2D(tSrc, uv + d).r, texture2D(tSrc, uv).g, texture2D(tSrc, uv - d).b);
+      } else col = texture2D(tSrc, uv).rgb;
+      if (glow > 0.0) col += texture2D(tGlow, uv).rgb * glow;
+      if (scan > 0.0) col *= 1.0 - scan * (0.5 + 0.5 * cos(uv.y * res.y * 3.14159 / scanSize));
+      if (vignette > 0.0) { vec2 v = uv - 0.5; col *= 1.0 - vignette * smoothstep(0.1, 0.7, dot(v, v) * 2.0); }
+      if (grain > 0.0) col += (hash12(gl_FragCoord.xy + fract(time * 7.13) * 400.0) - 0.5) * grain * 0.3;
+      if (flicker > 0.0) col *= 1.0 - flicker * 0.18 * hash12(vec2(floor(time * 24.0), 3.7));
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }`,
+});
+
+const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), glyphMat);
+quad.frustumCulled = false;
+const quadScene = new THREE.Scene(); quadScene.add(quad);
+function pass(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); }
+
+// ================================================================ glyph atlas + grid layout
+const atlasCanvas = document.createElement('canvas');
+let atlasTex = null, glyphs = [], rampLen = 10, bgStart = 14, bgLen = 10;
+const G = { cols:1, rows:1, cw:8, ch:16, dpr:1, W:1, H:1 };
+
+function buildAtlas() {
+  const fs = Math.round(S.fontSize * G.dpr);
+  const font = `${S.bold ? 700 : 400} ${fs}px ${S.font}`;
+  const ctx = atlasCanvas.getContext('2d');
+  ctx.font = font;
+  const cw = Math.max(2, Math.round(ctx.measureText('M').width * S.charW));
+  const ch = Math.max(2, Math.round(fs * S.lineH));
+  let ramp = Array.from(S.ramp || ' ').slice(0, 120);
+  if (ramp.length < 2) ramp = [' ', ...ramp];
+  const edges = Array.from((S.edgeChars + '|-/\\').slice(0, 4));
+  let bgr = S.bgRamp ? Array.from(S.bgRamp) : ramp.slice();
+  if (bgr[0] !== ' ') bgr.unshift(' ');
+  bgr = bgr.slice(0, 250 - ramp.length - 4);
+  if (bgr.length < 2) bgr.push('.');
+  glyphs = [...ramp, ...edges, ...bgr];
+  rampLen = ramp.length; bgStart = ramp.length + 4; bgLen = bgr.length;
+  atlasCanvas.width = glyphs.length * cw;
+  atlasCanvas.height = ch;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, atlasCanvas.width, ch);
+  ctx.font = font; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  glyphs.forEach((g, i) => ctx.fillText(g, i * cw + cw / 2, ch / 2 + fs * 0.04));
+  if (atlasTex) atlasTex.dispose();
+  atlasTex = new THREE.CanvasTexture(atlasCanvas);
+  atlasTex.minFilter = atlasTex.magFilter = THREE.NearestFilter;
+  atlasTex.generateMipmaps = false;
+  G.cw = cw; G.ch = ch;
+}
+
+function layout() {
+  const w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
+  G.dpr = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(G.dpr);
+  renderer.setSize(w, h, false);
+  buildAtlas();
+  const W = G.W = renderer.domElement.width, H = G.H = renderer.domElement.height;
+  G.cols = Math.max(1, Math.floor(W / G.cw));
+  G.rows = Math.max(1, Math.floor(H / G.ch));
+  rtColor.setSize(G.cols * S.ss, G.rows * S.ss);
+  rtShade.setSize(G.cols * S.ss, G.rows * S.ss);
+  rtND.setSize(G.cols, G.rows);
+  rtGlyph.setSize(G.cols, G.rows);
+  rtScreen.setSize(W, H);
+  rtTrail.forEach(rt => rt.setSize(W, H));
+  const gw = Math.max(1, Math.round(W / 4)), gh = Math.max(1, Math.round(H / 4));
+  rtGlowA.setSize(gw, gh); rtGlowB.setSize(gw, gh);
+  trailReset = true;
+  camera.aspect = (G.cols * G.cw) / (G.rows * G.ch);
+  camera.updateProjectionMatrix();
+  const du = displayMat.uniforms;
+  du.tAtlas.value = atlasTex;
+  du.grid.value.set(G.cols, G.rows);
+  du.cellPx.value.set(G.cw, G.ch);
+  du.offset.value.set(Math.floor((W - G.cols * G.cw) / 2), Math.floor((H - G.rows * G.ch) / 2));
+  du.nGlyphs.value = glyphs.length;
+  glyphMat.uniforms.grid.value.set(G.cols, G.rows);
+  glyphMat.uniforms.cellAspect.value = G.ch / G.cw;
+  compositeMat.uniforms.res.value.set(W, H);
+  extractMat.uniforms.px.value.set(1 / W, 1 / H);
+}
+new ResizeObserver(() => layout()).observe(stage);
+const relayout = () => document.fonts.load(`${S.fontSize}px ${S.font}`).then(layout, layout);
+
+// ================================================================ models + materials
+let current = null, mixer = null, clips = [], parts = [];
+let paletteSeed = 0;
+
+function prepare(obj) {
+  obj.traverse(o => {
+    if (o.isMesh) {
+      const g = o.geometry;
+      if (!g.attributes.normal) g.computeVertexNormals();
+      o.userData.ownMat = o.material;
+      if (o.isSkinnedMesh) o.frustumCulled = false;
+    }
+  });
+}
+
+function setModel(obj, animClips = []) {
+  if (current) spinner.remove(current);
+  if (mixer) { mixer.stopAllAction(); mixer = null; }
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  const sphere = box.getBoundingSphere(new THREE.Sphere());
+  const scale = 1.25 / (sphere.radius || 1);
+  const pivot = new THREE.Group();
+  obj.position.sub(sphere.center);
+  pivot.add(obj);
+  pivot.scale.setScalar(scale);
+  floor.position.y = (box.min.y - sphere.center.y) * scale - 0.002;
+  spinner.rotation.set(0, 0, 0);
+  spinner.add(pivot);
+  current = pivot;
+  clips = animClips;
+  const row = document.getElementById('animRow'), sel = document.getElementById('anim');
+  row.style.display = clips.length ? '' : 'none';
+  sel.innerHTML = clips.map((c, i) => `<option value="${i}">${escapeHtml(c.name || 'Clip ' + (i + 1))}</option>`).join('');
+  if (clips.length) { mixer = new THREE.AnimationMixer(obj); mixer.clipAction(clips[0]).play(); }
+
+  parts = [];
+  obj.traverse(o => { if (o.isMesh) { o.userData.partMat = new THREE.MeshStandardMaterial({ roughness:0.5 }); parts.push(o); } });
+  assignPartColors();
+  applyMaterials();
+}
+const escapeHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+
+function paletteColor(i) {
+  const list = PALETTES[S.partPalette];
+  if (!list) {
+    const base = new THREE.Color(S.fg).getHSL({});
+    const l = 0.3 + ((i * 0.37 + paletteSeed * 0.13) % 1) * 0.55;
+    return '#' + new THREE.Color().setHSL(base.h + ((i % 3) - 1) * 0.03, Math.max(base.s, 0.5), l).getHexString();
+  }
+  return list[(i + paletteSeed) % list.length];
+}
+function assignPartColors() {
+  // with more parts than colours, shuffle order so neighbours differ
+  const order = parts.map((_, i) => i);
+  if (paletteSeed) order.sort((a, b) => Math.sin(a * 91.7 + paletteSeed) - Math.sin(b * 91.7 + paletteSeed));
+  order.forEach((pi, i) => parts[pi].userData.partMat.color.set(paletteColor(i)));
+  buildPartsUI();
+}
+function buildPartsUI() {
+  const box = document.getElementById('parts');
+  const shown = parts.slice(0, 80);
+  box.innerHTML = shown.map((m, i) =>
+    `<label title="${escapeHtml(m.name || 'Part ' + (i + 1))}"><input type="color" data-part="${i}" value="#${m.userData.partMat.color.getHexString()}"><span>${escapeHtml(m.name || 'Part ' + (i + 1))}</span></label>`).join('')
+    + (parts.length > shown.length ? `<span class="hint">+${parts.length - shown.length} more parts</span>` : '');
+  box.querySelectorAll('[data-part]').forEach(el => el.addEventListener('input', () => {
+    parts[+el.dataset.part].userData.partMat.color.set(el.value);
+  }));
+}
+
+function ensureUV(geo) {
+  if (geo.attributes.uv) return;
+  geo.computeBoundingBox();
+  const b = geo.boundingBox, size = b.getSize(new THREE.Vector3());
+  const s = Math.max(size.x, size.y, size.z) || 1;
+  const pos = geo.attributes.position, nor = geo.attributes.normal;
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const x = (pos.getX(i) - b.min.x) / s, y = (pos.getY(i) - b.min.y) / s, z = (pos.getZ(i) - b.min.z) / s;
+    const ax = Math.abs(nor.getX(i)), ay = Math.abs(nor.getY(i)), az = Math.abs(nor.getZ(i));
+    if (ax >= ay && ax >= az) { uv[i * 2] = z; uv[i * 2 + 1] = y; }
+    else if (ay >= az) { uv[i * 2] = x; uv[i * 2 + 1] = z; }
+    else { uv[i * 2] = x; uv[i * 2 + 1] = y; }
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
+function applyMaterials() {
+  plainMat.color.set(S.objColor);
+  document.getElementById('plainBox').style.display = S.matMode === 'plain' ? '' : 'none';
+  document.getElementById('partsBox').style.display = S.matMode === 'parts' ? '' : 'none';
+  document.getElementById('texBox').style.display = S.matMode === 'texture' ? '' : 'none';
+  if (!current) return;
+  current.traverse(o => {
+    if (!o.isMesh) return;
+    if (S.matMode === 'plain') o.material = plainMat;
+    else if (S.matMode === 'parts') o.material = o.userData.partMat;
+    else if (S.matMode === 'texture') { if (userTex) ensureUV(o.geometry); o.material = userTex ? texMat : plainMat; }
+    else o.material = o.userData.ownMat;
+  });
+}
+
+function primitive(kind) {
+  const mat = () => new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.5 });
+  const mesh = (g, name) => { const m = new THREE.Mesh(g, mat()); m.name = name; return m; };
+  let obj;
+  switch (kind) {
+    case 'teapot': obj = mesh(new TeapotGeometry(1, 16), 'Teapot'); break;
+    case 'sphere': obj = mesh(new THREE.SphereGeometry(1, 96, 64), 'Sphere'); break;
+    case 'cube':   obj = mesh(new RoundedBoxGeometry(1.4, 1.4, 1.4, 6, 0.18), 'Cube'); obj.rotation.set(0.5, 0.6, 0); break;
+    case 'ico':    obj = mesh(new THREE.IcosahedronGeometry(1, 0), 'Icosahedron'); break;
+    case 'torus':  obj = mesh(new THREE.TorusGeometry(1, 0.42, 48, 128), 'Torus'); obj.rotation.x = 1.1; break;
+    case 'cluster': {
+      obj = new THREE.Group();
+      const a = mesh(new THREE.TorusKnotGeometry(0.55, 0.18, 200, 32), 'Knot'); a.position.set(-0.9, 0.2, 0);
+      const b = mesh(new RoundedBoxGeometry(0.9, 0.9, 0.9, 4, 0.1), 'Cube'); b.position.set(0.9, -0.3, 0.2); b.rotation.set(0.6, 0.7, 0);
+      const c = mesh(new THREE.IcosahedronGeometry(0.5, 0), 'Gem'); c.position.set(0.3, 0.8, -0.6);
+      const d = mesh(new THREE.SphereGeometry(0.4, 48, 32), 'Ball'); d.position.set(-0.2, -0.7, 0.7);
+      const e = mesh(new THREE.TorusGeometry(0.35, 0.12, 24, 64), 'Ring'); e.position.set(0.9, 0.75, 0.4); e.rotation.set(1, 0.3, 0);
+      obj.add(a, b, c, d, e); break;
+    }
+    default: obj = mesh(new THREE.TorusKnotGeometry(0.8, 0.28, 260, 40), 'Torus knot');
+  }
+  prepare(obj);
+  return obj;
+}
+
+// ---------------------------------------------------------------- file loading (multi-file: model + mtl + textures + bin)
+const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
+const extOf = f => f.name.split('.').pop().toLowerCase();
+const MODEL_EXT = ['glb', 'gltf', 'obj', 'fbx', 'stl', 'ply'];
+const IMG_EXT = ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'];
+
+async function loadFiles(list) {
+  const files = [...list];
+  const main = files.find(f => MODEL_EXT.includes(extOf(f)));
+  if (!main) {
+    const img = files.find(f => IMG_EXT.includes(extOf(f)));
+    if (img) return loadTexture(img);
+    return toast('Nothing to load: drop a model or an image', 3000);
+  }
+  const urls = {};
+  files.forEach(f => { urls[f.name.toLowerCase()] = URL.createObjectURL(f); });
+  const manager = new THREE.LoadingManager();
+  let missing = new Set();
+  manager.setURLModifier(u => {
+    if (u.startsWith('data:')) return u;
+    const base = decodeURIComponent(u.split('?')[0]).split(/[\\/]/).pop().toLowerCase();
+    if (urls[base]) return urls[base];
+    if (!u.startsWith('blob:') || !Object.values(urls).includes(u)) missing.add(base);
+    return u;
+  });
+  const url = urls[main.name.toLowerCase()];
+  const ext = extOf(main);
+  toast(`Loading ${main.name}…`);
+  try {
+    let obj, anims = [];
+    if (ext === 'glb' || ext === 'gltf') {
+      const g = await new GLTFLoader(manager).setDRACOLoader(draco).loadAsync(url); obj = g.scene; anims = g.animations;
+    } else if (ext === 'obj') {
+      const loader = new OBJLoader(manager);
+      const mtl = files.find(f => extOf(f) === 'mtl');
+      if (mtl) { const mats = await new MTLLoader(manager).loadAsync(urls[mtl.name.toLowerCase()]); mats.preload(); loader.setMaterials(mats); }
+      obj = await loader.loadAsync(url);
+    } else if (ext === 'fbx') { obj = await new FBXLoader(manager).loadAsync(url); anims = obj.animations || []; }
+    else {
+      const geo = await (ext === 'stl' ? new STLLoader(manager) : new PLYLoader(manager)).loadAsync(url);
+      if (!geo.attributes.normal) geo.computeVertexNormals();
+      obj = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.5, vertexColors:!!geo.attributes.color }));
+      obj.name = main.name;
+    }
+    prepare(obj);
+    setModel(obj, anims);
+    S.shape = 'file';
+    if (S.matMode === 'plain') S.matMode = 'own';
+    applyMaterials();
+    const opt = document.querySelector('[data-k=shape] option[value=file]');
+    opt.disabled = false; opt.textContent = 'Loaded: ' + main.name;
+    syncUI();
+    setTimeout(() => {
+      missing.delete(main.name.toLowerCase());
+      toast(missing.size ? `Loaded ${main.name} — missing files: ${[...missing].slice(0, 4).join(', ')} (drop them together with the model)` : `Loaded ${main.name} · ${parts.length} part${parts.length === 1 ? '' : 's'}`, missing.size ? 6000 : 2000);
+    }, 600);
+  } catch (err) {
+    console.error(err);
+    toast('Could not load: ' + err.message, 4000);
+  }
+  setTimeout(() => Object.values(urls).forEach(u => URL.revokeObjectURL(u)), 60000);
+}
+
+function loadTexture(file) {
+  const url = URL.createObjectURL(file);
+  new THREE.TextureLoader().load(url, tex => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(S.texRepeat, S.texRepeat);
+    if (userTex) userTex.dispose();
+    userTex = tex;
+    texMat.map = tex; texMat.needsUpdate = true;
+    S.matMode = 'texture';
+    if (S.colorMode !== '1') S.colorMode = '1';
+    applyMaterials(); syncUI();
+    toast(`Texture ${file.name} applied`, 1800);
+    URL.revokeObjectURL(url);
+  }, undefined, () => toast('Could not read that image', 3000));
+}
+
+// ================================================================ state application, presets, randomize
+const inputs = [...document.querySelectorAll('[data-k]')];
+const fmt = v => typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v.toFixed(2)) : v;
+
+function syncUI() {
+  for (const el of inputs) {
+    const k = el.dataset.k, v = S[k];
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
+    const out = el.parentElement.querySelector('output');
+    if (out) out.textContent = fmt(v);
+  }
+}
+
+function applyState(st) {
+  const prev = { ...S };
+  Object.assign(S, st);
+  if ('rampPreset' in st && !('ramp' in st) && RAMPS[S.rampPreset]) S.ramp = RAMPS[S.rampPreset];
+  if (userTex) userTex.repeat.set(S.texRepeat, S.texRepeat);
+  if (S.partPalette !== prev.partPalette) assignPartColors();
+  applyMaterials();
+  camera.fov = S.fov; camera.updateProjectionMatrix();
+  if ([...REBUILD].some(k => S[k] !== prev[k])) relayout();
+  syncUI();
+}
+
+function onChange(k) {
+  if (k === 'rampPreset' && S.rampPreset !== 'custom') S.ramp = RAMPS[S.rampPreset];
+  if (k === 'ramp') S.rampPreset = Object.keys(RAMPS).find(n => RAMPS[n] === S.ramp) || 'custom';
+  if (k === 'shape' && S.shape !== 'file') setModel(primitive(S.shape));
+  if (k === 'matMode') {
+    if (S.matMode !== 'plain' && S.colorMode !== '1') S.colorMode = '1';
+    if (S.matMode === 'texture' && !userTex) document.getElementById('texFile').click();
+    applyMaterials();
+  }
+  if (k === 'objColor') applyMaterials();
+  if (k === 'partPalette') { paletteSeed = 0; assignPartColors(); }
+  if (k === 'texRepeat' && userTex) userTex.repeat.set(S.texRepeat, S.texRepeat);
+  if (k === 'fov') { camera.fov = S.fov; camera.updateProjectionMatrix(); }
+  if (k === 'trails') trailReset = true;
+  if (k === 'font') relayout();
+  else if (REBUILD.has(k)) layout();
+  syncUI();
+}
+
+for (const el of inputs) {
+  const k = el.dataset.k;
+  el.addEventListener('input', () => {
+    if (el.type === 'checkbox') S[k] = el.checked;
+    else if (el.type === 'range') S[k] = parseFloat(el.value);
+    else S[k] = el.value;
+    onChange(k);
+  });
+}
+
+// built-in looks
+const lookSel = document.getElementById('lookSel');
+lookSel.innerHTML = '<option value="">Choose a look…</option>' +
+  Object.entries(LOOKS).map(([id, l]) => `<option value="${id}">${l.name}</option>`).join('');
+lookSel.addEventListener('change', () => {
+  const l = LOOKS[lookSel.value]; if (!l) return;
+  const { name, ...st } = l;
+  applyState({ ...LOOK_BASE, ...st });
+  trailReset = true;
+});
+
+// randomizer
+const rnd = Math.random, pick = a => a[Math.floor(rnd() * a.length)];
+const hsl = (h, s, l) => '#' + new THREE.Color().setHSL(((h % 360) + 360) % 360 / 360, s / 100, l / 100).getHexString();
+function randomColours() {
+  const h = rnd() * 360, light = rnd() < 0.12;
+  const st = light
+    ? { bg:hsl(h, 25, 90), fg:hsl(h, 40, 12), fg2:hsl(h + 30, 30, 45), invert:true, bgFx:hsl(h + 180, 40, 60) }
+    : { bg:hsl(h + rnd() * 40 - 20, 30 + rnd() * 40, 2 + rnd() * 6), fg:hsl(h, 70 + rnd() * 30, 58 + rnd() * 17),
+        fg2:hsl(h + pick([30, -30, 150, 180, 210]), 70, 22 + rnd() * 15), invert:false, bgFx:hsl(h + pick([0, 0, 180, 40]), 55, 22 + rnd() * 14) };
+  st.partPalette = pick(Object.keys(PALETTES));
+  paletteSeed = Math.floor(rnd() * 1000) + 1;
+  applyState(st);
+  assignPartColors();
+  return st;
+}
+function randomLook() {
+  const st = { ...LOOK_BASE };
+  st.rampPreset = pick(['classic', 'classic', 'detailed', 'detailed', 'blocks', 'dots', 'minimal', 'binary', 'slashes']);
+  st.ramp = RAMPS[st.rampPreset];
+  st.font = pick(["'JetBrains Mono'", "'IBM Plex Mono'", "'Space Mono'", 'VT323', 'Consolas, monospace']);
+  st.bold = rnd() < 0.3; st.crisp = rnd() < 0.2;
+  st.edges = rnd() < 0.75;
+  st.colorMode = pick(['0', '0', '2', '2', '1']);
+  if (st.colorMode === '1') { st.matMode = pick(['parts', 'parts', 'own']); st.lightOnly = true; st.sat = 0.9 + rnd() * 0.6; }
+  st.bgMode = pick(['0', '1', '2', '3', '4', '5', '6', '7', '8']);
+  st.bgRamp = pick(['', '', '', '01', '.:+*', '·•', '<>/\\', '01アイウエオカキクケコ']);
+  const sparse = ['1', '2', '6', '8'].includes(st.bgMode);   // dense patterns get kept faint so the model reads
+  st.bgAlpha = sparse ? 0.3 + rnd() * 0.4 : 0.15 + rnd() * 0.25;
+  st.bgSpeed = 0.4 + rnd() * 1.4; st.bgScale = 0.6 + rnd() * 1.2;
+  st.bgDensity = sparse ? 0.3 + rnd() * 0.5 : 0.25 + rnd() * 0.35;
+  st.glow = rnd() < 0.7 ? rnd() * 1.5 : 0; st.glowRadius = 0.6 + rnd() * 1.8;
+  st.scan = rnd() < 0.35 ? rnd() * 0.5 : 0; st.curve = rnd() < 0.25 ? rnd() * 0.4 : 0;
+  st.chroma = rnd() < 0.25 ? rnd() * 0.5 : 0; st.vignette = rnd() * 0.8;
+  st.grain = rnd() < 0.3 ? rnd() * 0.3 : 0; st.flicker = rnd() < 0.12 ? rnd() * 0.4 : 0;
+  st.trails = rnd() < 0.18 ? 0.5 + rnd() * 0.4 : 0;
+  st.lightAz = Math.round(rnd() * 360 - 180); st.lightEl = Math.round(10 + rnd() * 60);
+  st.contrast = +(0.9 + rnd() * 0.6).toFixed(2);
+  applyState(st);
+  randomColours();
+  trailReset = true;
+}
+document.getElementById('randAll').onclick = randomLook;
+document.getElementById('randCol').onclick = randomColours;
+document.getElementById('shuffleParts').onclick = () => { paletteSeed = Math.floor(rnd() * 1000) + 1; assignPartColors(); };
+
+// user presets (browser storage + json files)
+const STORE = 'asciiTool.presets.v1';
+const SAVE_SKIP = new Set(['shape']);
+const loadUser = () => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } };
+const saveUserAll = obj => { try { localStorage.setItem(STORE, JSON.stringify(obj)); } catch { toast('Browser storage unavailable — use Export .json', 3000); } };
+const snapshot = () => Object.fromEntries(Object.entries(S).filter(([k]) => !SAVE_SKIP.has(k)));
+const userSel = document.getElementById('userSel');
+function refreshUser(selected = '') {
+  const u = loadUser(), names = Object.keys(u);
+  userSel.innerHTML = `<option value="">${names.length ? 'Choose…' : 'None saved yet'}</option>` +
+    names.map(n => `<option ${n === selected ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('');
+}
+userSel.addEventListener('change', () => { const p = loadUser()[userSel.value]; if (p) { applyState(p); trailReset = true; } });
+document.getElementById('saveUser').onclick = () => {
+  const name = prompt('Preset name', userSel.value || 'My look'); if (!name) return;
+  const u = loadUser(); u[name] = snapshot(); saveUserAll(u); refreshUser(name); toast(`Saved “${name}”`, 1500);
+};
+document.getElementById('delUser').onclick = () => {
+  const n = userSel.value; if (!n) return;
+  if (!confirm(`Delete preset “${n}”?`)) return;
+  const u = loadUser(); delete u[n]; saveUserAll(u); refreshUser();
+};
+document.getElementById('exportUser').onclick = () => {
+  const u = loadUser();
+  const data = Object.keys(u).length ? u : { 'Current look': snapshot() };
+  download(new Blob([JSON.stringify(data, null, 2)], { type:'application/json' }), 'ascii-presets.json');
+};
+document.getElementById('importUser').onclick = () => document.getElementById('importFile').click();
+document.getElementById('importFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    const u = loadUser(); let n = 0;
+    for (const [name, st] of Object.entries(data)) if (st && typeof st === 'object') { u[name] = st; n++; }
+    saveUserAll(u); refreshUser(); toast(`Imported ${n} preset${n === 1 ? '' : 's'}`, 1800);
+  } catch { toast('That file is not a preset .json', 3000); }
+};
+
+// misc UI
+document.getElementById('anim').addEventListener('change', e => {
+  if (!mixer) return;
+  mixer.stopAllAction(); mixer.clipAction(clips[+e.target.value]).play();
+});
+document.getElementById('loadBtn').onclick = () => document.getElementById('file').click();
+document.getElementById('file').onchange = e => { if (e.target.files.length) loadFiles(e.target.files); e.target.value = ''; };
+document.getElementById('texBtn').onclick = () => document.getElementById('texFile').click();
+document.getElementById('texFile').onchange = e => { if (e.target.files[0]) loadTexture(e.target.files[0]); e.target.value = ''; };
+document.getElementById('resetCam').onclick = resetCam;
+canvas.addEventListener('dblclick', resetCam);
+function resetCam() { camera.position.copy(HOME); controls.target.set(0, 0, 0); controls.update(); }
+
+const toggleUi = () => document.body.classList.toggle('hide-ui');
+document.getElementById('toggleUi').onclick = toggleUi;
+addEventListener('keydown', e => {
+  if (e.target.matches('input[type=text], select') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'h' || e.key === 'H') toggleUi();
+  if (e.key === 'r' || e.key === 'R') randomLook();
+});
+
+let dragDepth = 0;
+addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => {
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
+  if (e.dataTransfer.files.length) loadFiles(e.dataTransfer.files);
+});
+
+let toastTimer;
+function toast(msg, ms) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toastTimer);
+  if (ms) toastTimer = setTimeout(() => t.style.display = 'none', ms);
+}
+
+// ================================================================ export
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function frameText() {
+  const buf = new Uint8Array(G.cols * G.rows * 4);
+  renderer.readRenderTargetPixels(rtGlyph, 0, 0, G.cols, G.rows, buf);
+  const lines = [];
+  for (let y = G.rows - 1; y >= 0; y--) {
+    let s = '';
+    for (let x = 0; x < G.cols; x++) s += glyphs[buf[(y * G.cols + x) * 4]] ?? ' ';
+    lines.push(s.replace(/\s+$/, ''));
+  }
+  while (lines.length && !lines[0]) lines.shift();
+  while (lines.length && !lines[lines.length - 1]) lines.pop();
+  return lines.join('\n');
+}
+const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+document.getElementById('pngBtn').onclick = () => canvas.toBlob(b => download(b, `ascii-${stamp()}.png`));
+document.getElementById('txtBtn').onclick = () => download(new Blob([frameText()], { type:'text/plain' }), `ascii-${stamp()}.txt`);
+document.getElementById('copyBtn').onclick = async () => {
+  try { await navigator.clipboard.writeText(frameText()); toast('Copied frame as text', 1500); }
+  catch { toast('Clipboard blocked — use Save .txt', 3000); }
+};
+let rec = null, chunks = [];
+const recBtn = document.getElementById('recBtn');
+recBtn.onclick = () => {
+  if (rec) { rec.stop(); return; }
+  const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+  rec = new MediaRecorder(canvas.captureStream(30), { mimeType:mime, videoBitsPerSecond:16e6 });
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = () => { download(new Blob(chunks, { type:'video/webm' }), `ascii-${stamp()}.webm`); chunks = []; rec = null; recBtn.textContent = 'Record video'; recBtn.classList.remove('on'); };
+  rec.start(); recBtn.textContent = '■ Stop recording'; recBtn.classList.add('on');
+};
+
+// ================================================================ loop
+const hexV = (hex, v) => { const n = parseInt(hex.slice(1), 16); return v.set((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
+const sph = (az, el, r = 6) => {
+  const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el);
+  return new THREE.Vector3(Math.sin(a) * Math.cos(e) * r, Math.sin(e) * r, Math.cos(a) * Math.cos(e) * r);
+};
+const hud = document.getElementById('hud');
+const clock = new THREE.Clock();
+let fpsT = 0, fpsN = 0, fps = 0, bgTime = 0, fxTime = 0;
+
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  bgTime += dt * S.bgSpeed; fxTime += dt;
+  controls.update();
+  spinner.rotation.y += S.spin * dt;
+  if (mixer) mixer.update(dt);
+  floor.visible = S.floor;
+
+  const keyDir = sph(S.lightAz, S.lightEl), rimDir = sph(S.lightAz + 160, 20);
+  if (S.lightFollow) { keyDir.applyQuaternion(camera.quaternion); rimDir.applyQuaternion(camera.quaternion); }
+  keyLight.position.copy(keyDir); rimLight.position.copy(rimDir);
+  keyLight.intensity = S.keyI; rimLight.intensity = S.rimI; hemi.intensity = S.ambI;
+
+  // 1. lit colour  2. lighting-only shade (optional)  3. normals + depth
+  renderer.setRenderTarget(rtColor); renderer.render(scene, camera);
+  const useShade = S.lightOnly && S.matMode !== 'plain';
+  if (useShade) { scene.overrideMaterial = shadeMat; renderer.setRenderTarget(rtShade); renderer.render(scene, camera); }
+  scene.overrideMaterial = ndMat;
+  renderer.setRenderTarget(rtND); renderer.render(scene, camera);
+  scene.overrideMaterial = null;
+
+  // 4. choose a glyph per cell (+ animated background)
+  const gu = glyphMat.uniforms;
+  gu.useShade.value = useShade ? 1 : 0;
+  gu.ss.value = S.ss; gu.rampLen.value = rampLen; gu.minIdx.value = S.keepDark ? 1 : 0;
+  gu.contrast.value = S.contrast; gu.brightness.value = S.brightness; gu.gamma.value = S.gamma; gu.invert.value = S.invert ? 1 : 0;
+  gu.edgeOn.value = S.edges ? 1 : 0; gu.edgeThresh.value = S.edgeThresh; gu.depthW.value = S.depthW; gu.normalW.value = S.normalW;
+  gu.time.value = bgTime; gu.bgMode.value = +S.bgMode; gu.bgStart.value = bgStart; gu.bgLen.value = bgLen;
+  gu.bgScale.value = S.bgScale; gu.bgDensity.value = S.bgDensity;
+  pass(glyphMat, rtGlyph);
+
+  // 5. draw glyphs
+  const du = displayMat.uniforms;
+  du.rampLen.value = rampLen; du.bgStart.value = bgStart; du.mode.value = +S.colorMode; du.crisp.value = S.crisp ? 1 : 0;
+  du.sat.value = S.sat; du.normColor.value = S.normColor ? 1 : 0; du.bgAlpha.value = S.bgAlpha; du.bgMode.value = +S.bgMode;
+  hexV(S.fg, du.fg.value); hexV(S.fg2, du.fg2.value); hexV(S.bg, du.bg.value); hexV(S.bgFx, du.bgFx.value);
+  pass(displayMat, rtScreen);
+  let src = rtScreen;
+
+  // 6. post: trails, glow, composite
+  if (S.trails > 0) {
+    const tu = trailMat.uniforms;
+    tu.tCur.value = rtScreen.texture; tu.tPrev.value = rtTrail[trailIdx].texture;
+    tu.decay.value = S.trails; tu.bg.value.copy(du.bg.value); tu.reset.value = trailReset ? 1 : 0;
+    trailIdx ^= 1;
+    pass(trailMat, rtTrail[trailIdx]);
+    src = rtTrail[trailIdx];
+    trailReset = false;
+  } else trailReset = true;
+
+  if (S.glow > 0) {
+    extractMat.uniforms.tSrc.value = src.texture; extractMat.uniforms.bg.value.copy(du.bg.value);
+    pass(extractMat, rtGlowA);
+    const bw = 1 / rtGlowA.width, bh = 1 / rtGlowA.height;
+    for (let i = 0; i < 2; i++) {
+      const r = S.glowRadius * (i + 1);
+      blurMat.uniforms.tSrc.value = rtGlowA.texture; blurMat.uniforms.dir.value.set(bw * r, 0); pass(blurMat, rtGlowB);
+      blurMat.uniforms.tSrc.value = rtGlowB.texture; blurMat.uniforms.dir.value.set(0, bh * r); pass(blurMat, rtGlowA);
+    }
+  }
+  const cu = compositeMat.uniforms;
+  cu.tSrc.value = src.texture; cu.glow.value = S.glow; cu.scan.value = S.scan; cu.scanSize.value = S.scanSize * G.dpr;
+  cu.curve.value = S.curve; cu.chroma.value = S.chroma; cu.vignette.value = S.vignette;
+  cu.grain.value = S.grain; cu.flicker.value = S.flicker; cu.time.value = fxTime;
+  pass(compositeMat, null);
+
+  fpsN++; fpsT += dt;
+  if (fpsT > 0.5) { fps = Math.round(fpsN / fpsT); fpsN = 0; fpsT = 0; }
+  hud.textContent = `${G.cols}×${G.rows} chars · ${fps} fps${rec ? ' · ● REC' : ''}`;
+  requestAnimationFrame(frame);
+}
+
+// ================================================================ start
+syncUI();
+refreshUser();
+setModel(primitive(S.shape));
+layout();
+document.fonts.ready.then(relayout);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
