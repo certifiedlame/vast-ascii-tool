@@ -166,6 +166,14 @@
     <div class="row"><label>Crease sensitivity</label><output></output><input type="range" data-k="normalW" min="0" max="3" step="0.05"></div>
   </details>
 
+  <details open><summary>Depth</summary>
+    <div class="row"><label>Distance fade</label><output></output><input type="range" data-k="depthFog" min="0" max="1" step="0.01" title="Far parts of the model fade into the background"></div>
+    <div class="row"><label>Distance shrink</label><output></output><input type="range" data-k="depthSize" min="0" max="0.7" step="0.01" title="Characters get smaller further away"></div>
+    <div class="row"><label>Lit characters</label><output></output><input type="range" data-k="relief" min="0" max="1" step="0.01" title="Characters take the surface lighting and get an embossed edge facing the light"></div>
+    <div class="row"><label>Extrude</label><output></output><input type="range" data-k="extrude" min="0" max="10" step="0.5" title="Stacked 3D shadow behind each character, pushed away from the light (pixels)"></div>
+    <div class="row"><label>Extrude darkness</label><output></output><input type="range" data-k="extrudeShade" min="0" max="1" step="0.01"></div>
+  </details>
+
   <details><summary>Light</summary>
     <div class="row"><label>Direction</label><output></output><input type="range" data-k="lightAz" min="-180" max="180" step="1"></div>
     <div class="row"><label>Height</label><output></output><input type="range" data-k="lightEl" min="-80" max="85" step="1"></div>
@@ -322,6 +330,8 @@ const LOOKS = {
   warp:      { name:'Hyperspace', colorMode:'2', fg:'#ffffff', fg2:'#3b6cff', bg:'#000005', bgMode:'8', bgFx:'#8fb3ff', bgAlpha:0.7, bgSpeed:1.5, glow:1.2, glowRadius:1.5, chroma:0.4, vignette:0.6, rampPreset:'minimal', ramp:RAMPS.minimal },
   model:     { name:'Model colours', matMode:'own', colorMode:'1', bg:'#060606', glow:0.5 },
   clean:     { name:'Clean white', fg:'#ececec', fg2:'#333333', bg:'#000000' },
+  deep:      { name:'Deep relief', matMode:'own', colorMode:'1', bg:'#030305', depthFog:0.6, depthSize:0.3, relief:0.85, extrude:4, extrudeShade:0.7,
+               glow:0.7, glowRadius:1.3, vignette:0.6, rampPreset:'detailed', ramp:RAMPS.detailed },
   splatDream:{ name:'Splat dream (splats under text)', splat:true, blendMode:'0', splatMix:0.75, matMode:'parts', partPalette:'pastel', lightOnly:true,
                colorMode:'0', fg:'#ffffff', fg2:'#5a4a7a', bg:'#07060c', glow:0.7, glowRadius:1.8, vignette:0.5, splatMix:0.55, splatK:15, splatSize:2.4, splatOpacity:0.3, splatDensity:1.3 },
   splatTint: { name:'Splat-tinted characters', splat:true, blendMode:'1', splatMix:0.6, matMode:'parts', partPalette:'ocean', lightOnly:true, colorMode:'0', fg:'#cfd6e0',
@@ -345,6 +355,7 @@ const S = {
   bgMode:'0', bgRamp:'', bgFx:'#3dff7a', bgAlpha:0.35, bgSpeed:1, bgScale:1, bgDensity:0.5,
   glow:0.6, glowRadius:1, trails:0, scan:0, scanSize:3, curve:0, chroma:0, vignette:0.3, grain:0, flicker:0,
   ...SPLAT_BASE,
+  depthFog:0.45, depthSize:0.15, relief:0.5, extrude:2, extrudeShade:0.65,
   fov:35,
 };
 const REBUILD = new Set(['ramp','rampPreset','font','fontSize','charW','lineH','bold','edgeChars','bgRamp','ss']);
@@ -643,6 +654,8 @@ const displayMat = new THREE.ShaderMaterial({
     sat:{value:1}, normColor:{value:1},
     tSplat:{value:rtSplat.texture}, res:{value:new THREE.Vector2(1,1)}, splatOn:{value:0}, blendMode:{value:0},
     splatMix:{value:1}, splatDensity:{value:2}, blendAmt:{value:0.5}, blendScale:{value:1}, time:{value:0},
+    tND:{value:rtND.texture}, dNear:{value:0}, dFar:{value:1}, depthFog:{value:0}, depthSize:{value:0},
+    relief:{value:0}, extrude:{value:0}, extrudeShade:{value:0.7}, lightV:{value:new THREE.Vector3(0, 0, 1)},
   },
   vertexShader: quadVert,
   fragmentShader: /* glsl */`
@@ -651,27 +664,35 @@ const displayMat = new THREE.ShaderMaterial({
     uniform float nGlyphs, rampLen, bgStart, mode, crisp, sat, normColor, bgAlpha, bgMode;
     uniform float splatOn, blendMode, splatMix, splatDensity, blendAmt, blendScale, time;
     uniform vec3 fg, fg2, bg, bgFx;
+    uniform sampler2D tND; uniform float dNear, dFar, depthFog, depthSize, relief, extrude, extrudeShade; uniform vec3 lightV;
     ${HASH}
     vec3 splatColor(vec2 fragPx, out float cov) {
       vec4 sp = texture2D(tSplat, fragPx / res);
       cov = 1.0 - exp(-sp.a * splatDensity);
       return sp.rgb / max(sp.a, 1e-4);
     }
-    void main() {
-      vec2 p = gl_FragCoord.xy - offset;
-      vec2 cell = floor(p / cellPx);
-      if (cell.x < 0.0 || cell.y < 0.0 || cell.x >= grid.x || cell.y >= grid.y) { gl_FragColor = vec4(bg, 1.0); return; }
-      vec2 local = (p - cell * cellPx) / cellPx;
-      vec4 g = texture2D(tGlyph, (cell + 0.5) / grid);
-      float idx = floor(g.r * 255.0 + 0.5);
+    // Glyph coverage at pixel q. Model glyphs shrink with distance (depthSize); dz = 0 near .. 1 far.
+    float glyphAt(vec2 q, out vec2 cell, out vec2 local, out vec4 g, out float idx, out vec4 nd, out float dz) {
+      cell = floor(q / cellPx); idx = 0.0; dz = 1.0; g = vec4(0.0); nd = vec4(0.0, 0.0, 1.0, 1.0); local = vec2(0.5);
+      if (cell.x < 0.0 || cell.y < 0.0 || cell.x >= grid.x || cell.y >= grid.y) return 0.0;
+      local = (q - cell * cellPx) / cellPx;
+      g = texture2D(tGlyph, (cell + 0.5) / grid);
+      idx = floor(g.r * 255.0 + 0.5);
+      nd = texture2D(tND, (cell + 0.5) / grid);
+      if (idx < bgStart && nd.a < 0.9985) {
+        dz = clamp((nd.a - dNear) / max(dFar - dNear, 1e-5), 0.0, 1.0);
+        if (depthSize > 0.0) {
+          local = (local - 0.5) / (1.0 - depthSize * dz) + 0.5;
+          if (local.x < 0.0 || local.y < 0.0 || local.x > 1.0 || local.y > 1.0) return 0.0;
+        }
+      }
       float m = texture2D(tAtlas, vec2((idx + local.x) / nGlyphs, local.y)).r;
-      if (crisp > 0.5) m = step(0.5, m);
+      return crisp > 0.5 ? step(0.5, m) : m;
+    }
+    // Colour of a model glyph, with surface lighting (relief) and distance fade (depthFog)
+    vec3 glyphColor(vec4 g, float idx, vec4 nd, float dz) {
       vec3 col = fg;
-      if (idx >= bgStart) {
-        col = bgFx;
-        if (bgMode > 0.5 && bgMode < 1.5 && g.g > 0.99) col = mix(bgFx, vec3(1.0), 0.65);  // rain heads
-        m *= bgAlpha * (0.35 + 0.65 * g.g);
-      } else if (mode > 0.5 && mode < 1.5) {
+      if (mode > 0.5 && mode < 1.5) {
         vec3 c = g.gba;
         if (normColor > 0.5) c = c / max(max(c.r, max(c.g, c.b)), 0.08);
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -680,7 +701,51 @@ const displayMat = new THREE.ShaderMaterial({
         float t = idx >= rampLen ? 1.0 : idx / max(rampLen - 1.0, 1.0);
         col = mix(fg2, fg, t);
       }
-      if (splatOn < 0.5) { gl_FragColor = vec4(mix(bg, col, m), 1.0); return; }
+      if (relief > 0.0 && nd.a < 0.9985) {
+        float lam = clamp(dot(normalize(nd.rgb), lightV), 0.0, 1.0);
+        float rim = pow(1.0 - clamp(nd.b, 0.0, 1.0), 3.0);           // surfaces turning away from the camera
+        col *= mix(1.0, 0.3 + 1.0 * lam + 0.25 * rim, relief * 0.75);
+      }
+      return mix(col, bg, depthFog * dz * 0.9);
+    }
+    void main() {
+      vec2 p = gl_FragCoord.xy - offset;
+      vec2 cell, local; vec4 g, nd; float idx, dz;
+      float m = glyphAt(p, cell, local, g, idx, nd, dz);
+      if (cell.x < 0.0 || cell.y < 0.0 || cell.x >= grid.x || cell.y >= grid.y) { gl_FragColor = vec4(bg, 1.0); return; }
+      vec3 col;
+      if (idx >= bgStart) {
+        col = bgFx;
+        if (bgMode > 0.5 && bgMode < 1.5 && g.g > 0.99) col = mix(bgFx, vec3(1.0), 0.65);  // rain heads
+        m *= bgAlpha * (0.35 + 0.65 * g.g);
+      } else {
+        col = glyphColor(g, idx, nd, dz);
+        if (relief > 0.0 && m > 0.0) {                          // bevel: stroke edges facing the light catch it
+          vec2 L = normalize(lightV.xy + vec2(1e-4)) / cellPx * (1.0 - depthSize * dz);
+          vec2 ax = vec2((idx + clamp(local.x - L.x, 0.0, 1.0)) / nGlyphs, clamp(local.y - L.y, 0.0, 1.0));
+          vec2 bx = vec2((idx + clamp(local.x + L.x, 0.0, 1.0)) / nGlyphs, clamp(local.y + L.y, 0.0, 1.0));
+          float e = texture2D(tAtlas, ax).r - texture2D(tAtlas, bx).r;
+          col = clamp(col * (1.0 + relief * 0.8 * e) + relief * 0.25 * max(e, 0.0), 0.0, 1.0);
+        }
+      }
+
+      // extrusion: stacked, darker copies of nearby glyphs pushed away from the light
+      vec3 ec = bg; float em = 0.0;
+      if (extrude > 0.0) {
+        vec2 dir = -normalize(lightV.xy + vec2(1e-4));
+        float n = ceil(extrude);
+        for (int k = 1; k <= 12; k++) { if (float(k) > n || em > 0.5) break;
+          float s = min(float(k), extrude);
+          vec2 c2, l2; vec4 g2, nd2; float i2, dz2;
+          float m2 = glyphAt(p - dir * s, c2, l2, g2, i2, nd2, dz2);
+          if (i2 >= bgStart || i2 < 0.5 || m2 < 0.35) continue;
+          vec3 base = glyphColor(g2, i2, nd2, dz2);
+          ec = mix(base, bg, clamp(extrudeShade * (0.55 + 0.45 * s / max(extrude, 1.0)), 0.0, 1.0));
+          em = m2;
+        }
+      }
+
+      if (splatOn < 0.5) { gl_FragColor = vec4(mix(mix(bg, ec, em), col, m), 1.0); return; }
 
       // ---- merge with the gaussian splat layer
       bool bgGlyph = idx >= bgStart;
@@ -710,6 +775,7 @@ const displayMat = new THREE.ShaderMaterial({
         outc = mix(bg, sc, cov * splatMix);
         if (bgGlyph) outc = mix(outc, col, m);
       }
+      if (blendMode < 4.5) outc = mix(outc, ec, em * (1.0 - m));
       gl_FragColor = vec4(outc, 1.0);
     }`,
 });
@@ -1429,6 +1495,9 @@ function randomLook() {
   st.trails = rnd() < 0.18 ? 0.5 + rnd() * 0.4 : 0;
   st.lightAz = Math.round(rnd() * 360 - 180); st.lightEl = Math.round(10 + rnd() * 60);
   st.contrast = +(0.9 + rnd() * 0.6).toFixed(2);
+  st.depthFog = +(rnd() * 0.7).toFixed(2); st.depthSize = rnd() < 0.4 ? +(rnd() * 0.35).toFixed(2) : 0;
+  st.relief = +(rnd() * 0.9).toFixed(2); st.extrude = rnd() < 0.6 ? Math.round(rnd() * 10) / 2 : 0;
+  st.extrudeShade = +(0.4 + rnd() * 0.5).toFixed(2);
   applyState(st);
   randomColours();
   trailReset = true;
@@ -1599,6 +1668,12 @@ function frame() {
   du.splatOn.value = splatsOn ? 1 : 0; du.blendMode.value = +S.blendMode; du.splatMix.value = S.splatMix;
   du.splatDensity.value = S.splatDensity; du.blendScale.value = S.blendScale; du.time.value = fxTime;
   du.blendAmt.value = S.blendAnim ? 0.5 + 0.5 * Math.sin(fxTime * S.blendSpeed) : S.blendAmt;
+  // depth: the model is normalised to a ~1.25 radius sphere at the origin
+  const camD = camera.position.length();
+  du.dNear.value = Math.max(camD - 1.3, 0) / camera.far; du.dFar.value = (camD + 1.3) / camera.far;
+  du.depthFog.value = S.depthFog; du.depthSize.value = S.depthSize; du.relief.value = S.relief;
+  du.extrude.value = S.extrude * G.dpr; du.extrudeShade.value = S.extrudeShade;
+  du.lightV.value.copy(keyLight.position).normalize().transformDirection(camera.matrixWorldInverse);
   pass(displayMat, rtScreen);
   let src = rtScreen;
 
