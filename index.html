@@ -92,7 +92,7 @@
 
   <details open><summary>Model</summary>
     <div class="row"><label>Shape</label><select data-k="shape">
-      <option value="knot">Torus knot</option><option value="teapot">Teapot</option><option value="sphere">Sphere</option>
+      <option value="template">Template character</option><option value="knot">Torus knot</option><option value="teapot">Teapot</option><option value="sphere">Sphere</option>
       <option value="cube">Rounded cube</option><option value="ico">Icosahedron</option><option value="torus">Torus</option>
       <option value="cluster">Cluster</option><option value="file" disabled>Loaded file</option>
     </select></div>
@@ -196,32 +196,51 @@
     <label class="check"><input type="checkbox" data-k="normColor"> Full-brightness model colours</label>
   </details>
 
-  <details open><summary>Gaussian splat blend</summary>
-    <label class="check"><input type="checkbox" data-k="splat"> Blend with a gaussian splat version</label>
-    <div class="row"><label>Blend</label><select data-k="blendMode">
-      <option value="0">Splats under the characters</option>
-      <option value="1">Characters take splat colours</option>
-      <option value="2">Dissolve between the two</option>
-      <option value="3">Scanning wipe</option>
-      <option value="4">Additive light</option>
-      <option value="5">Splats only</option>
+  <details open><summary>Wireframe</summary>
+    <label class="check"><input type="checkbox" data-k="wire"> Show the model's wireframe</label>
+    <div class="row"><label>Blend</label><select data-k="wireBlend">
+      <option value="0">Wires over the characters</option>
+      <option value="1">Wires under the characters</option>
+      <option value="2">ASCII wireframe (characters only on the wires)</option>
+      <option value="3">ASCII wireframe + fine wires</option>
+      <option value="4">Dissolve between ASCII and wires</option>
+      <option value="5">Scanning wipe</option>
+      <option value="6">Wires only</option>
     </select></div>
-    <div class="row"><label>Splat strength</label><output></output><input type="range" data-k="splatMix" min="0" max="1" step="0.01"></div>
+    <div class="row"><label>Wire animation</label><select data-k="wireFx">
+      <option value="0">None</option><option value="1">Scan sweep</option><option value="2">Data pulses</option>
+      <option value="3">Draw-on build</option><option value="4">Glitch flicker</option><option value="5">Ripple from centre</option>
+      <option value="6">Breathing explode</option><option value="7">Electric crawl</option>
+    </select></div>
+    <div class="row"><label>Animation speed</label><output></output><input type="range" data-k="wireSpeed" min="0" max="4" step="0.05"></div>
+    <div class="row"><label>Wire colour</label><select data-k="wireColor">
+      <option value="0">Text colour</option><option value="1">Custom</option><option value="2">Surface / part colours</option><option value="3">Rainbow</option>
+    </select></div>
+    <div class="colors"><label>Custom<input type="color" data-k="wireCol"></label></div>
+    <div class="row"><label>Strength</label><output></output><input type="range" data-k="wireMix" min="0" max="1" step="0.01"></div>
+    <div class="row"><label>Thickness</label><output></output><input type="range" data-k="wireWidth" min="0.5" max="5" step="0.1"></div>
+    <div class="row"><label>Hide edges flatter than (°)</label><output></output><input type="range" data-k="wireAngle" min="0" max="60" step="1" title="0 shows every triangle; higher values keep only sharp edges"></div>
+    <div class="row"><label>Explode</label><output></output><input type="range" data-k="wireExplode" min="0" max="1" step="0.01"></div>
+    <div class="row"><label>Jitter</label><output></output><input type="range" data-k="wireJitter" min="0" max="1" step="0.01"></div>
+    <label class="check"><input type="checkbox" data-k="wireXray"> See-through (show hidden wires)</label>
     <div class="row"><label>Dissolve / wipe position</label><output></output><input type="range" data-k="blendAmt" min="0" max="1" step="0.01"></div>
     <label class="check"><input type="checkbox" data-k="blendAnim"> Animate dissolve / wipe</label>
-    <div class="row"><label>Animation speed</label><output></output><input type="range" data-k="blendSpeed" min="0.05" max="3" step="0.05"></div>
+    <div class="row"><label>Dissolve speed</label><output></output><input type="range" data-k="blendSpeed" min="0.05" max="3" step="0.05"></div>
     <div class="row"><label>Dissolve pattern size</label><output></output><input type="range" data-k="blendScale" min="0.3" max="4" step="0.05"></div>
-    <div class="row"><label>Splat count (thousands)</label><output></output><input type="range" data-k="splatK" min="5" max="400" step="5"></div>
-    <div class="row"><label>Splat size</label><output></output><input type="range" data-k="splatSize" min="0.3" max="5" step="0.05"></div>
-    <div class="row"><label>Size variation</label><output></output><input type="range" data-k="splatJitter" min="0" max="1" step="0.05"></div>
-    <div class="row"><label>Splat opacity</label><output></output><input type="range" data-k="splatOpacity" min="0.05" max="1" step="0.01"></div>
-    <div class="row"><label>Coverage</label><output></output><input type="range" data-k="splatDensity" min="0.3" max="8" step="0.1"></div>
-    <div class="row"><label>Colour variation</label><output></output><input type="range" data-k="splatVary" min="0" max="1" step="0.01"></div>
-    <div class="row"><label>Lighting on splats</label><output></output><input type="range" data-k="splatShade" min="0" max="1" step="0.01"></div>
-    <div class="row"><label>Wobble</label><output></output><input type="range" data-k="splatWobble" min="0" max="3" step="0.05"></div>
-    <div class="row"><label>Scatter outward</label><output></output><input type="range" data-k="splatExplode" min="0" max="1" step="0.01"></div>
-    <label class="check"><input type="checkbox" data-k="splatRound"> Round blobs facing the camera</label>
-    <p class="hint">Splats are generated by sampling the model surface and take their colour from the Surface colour setting (materials, textures, parts). Rigged models get splats in their rest pose.</p>
+  </details>
+
+  <details open><summary>Animated effects</summary>
+    <div class="row"><label>Character scramble</label><output></output><input type="range" data-k="scramble" min="0" max="1" step="0.01"></div>
+    <div class="row"><label>Wave</label><output></output><input type="range" data-k="wave" min="0" max="2" step="0.01"></div>
+    <div class="row"><label>Glitch slices</label><output></output><input type="range" data-k="glitch" min="0" max="1" step="0.01"></div>
+    <div class="row"><label>Sparkle</label><output></output><input type="range" data-k="sparkle" min="0" max="1" step="0.01"></div>
+    <div class="row"><label>Colour cycle</label><output></output><input type="range" data-k="hueCycle" min="0" max="3" step="0.05"></div>
+    <div class="row"><label>Brightness pulse</label><output></output><input type="range" data-k="pulse" min="0" max="1" step="0.01"></div>
+    <div class="row"><label>Reveal</label><select data-k="reveal">
+      <option value="0">Off</option><option value="1">Build up from the bottom</option><option value="2">Sweep across</option><option value="3">Grow from the centre</option>
+    </select></div>
+    <div class="row"><label>Reveal speed</label><output></output><input type="range" data-k="revealSpeed" min="0.1" max="3" step="0.05"></div>
+    <div class="row"><label>Light orbit</label><output></output><input type="range" data-k="lightOrbit" min="-2" max="2" step="0.05"></div>
   </details>
 
   <details open><summary>Animated background</summary>
@@ -306,13 +325,14 @@ const PALETTES = {
   fire:   ['#ff3d00','#ff7b00','#ffb700','#ffe066','#d00000','#9d0208','#ff8fab','#fff3b0'],
   mono:   null, // generated from the text colour hue
 };
-const SPLAT_BASE = {
-  splat:false, blendMode:'0', splatMix:0.7, splatK:25, splatSize:1.8, splatJitter:0.6, splatOpacity:0.4,
-  splatDensity:1.6, splatShade:0.6, splatVary:0.35, splatRound:false, splatWobble:0, splatExplode:0,
+const WIRE_BASE = {
+  wire:false, wireBlend:'0', wireFx:'1', wireSpeed:1, wireColor:'0', wireCol:'#7fe7ff', wireMix:0.85, wireWidth:1.2,
+  wireAngle:1, wireExplode:0, wireJitter:0, wireXray:false,
   blendAmt:0.5, blendAnim:true, blendSpeed:0.6, blendScale:1,
 };
+const ANIM_BASE = { scramble:0, wave:0, glitch:0, sparkle:0, hueCycle:0, pulse:0, reveal:'0', revealSpeed:0.6, lightOrbit:0 };
 const LOOK_BASE = {
-  ...SPLAT_BASE,
+  ...WIRE_BASE, ...ANIM_BASE,
   colorMode:'0', invert:false, rampPreset:'classic', ramp:RAMPS.classic, font:"'JetBrains Mono'", bold:false, crisp:false,
   edges:true, edgeChars:'|-/\\', sat:1, normColor:true,
   bgMode:'0', bgRamp:'', bgFx:'#3dff7a', bgAlpha:0.35, bgSpeed:1, bgScale:1, bgDensity:0.5,
@@ -332,19 +352,26 @@ const LOOKS = {
   clean:     { name:'Clean white', fg:'#ececec', fg2:'#333333', bg:'#000000' },
   deep:      { name:'Deep relief', matMode:'own', colorMode:'1', bg:'#030305', depthFog:0.6, depthSize:0.3, relief:0.85, extrude:4, extrudeShade:0.7,
                glow:0.7, glowRadius:1.3, vignette:0.6, rampPreset:'detailed', ramp:RAMPS.detailed },
-  splatDream:{ name:'Splat dream (splats under text)', splat:true, blendMode:'0', splatMix:0.75, matMode:'parts', partPalette:'pastel', lightOnly:true,
-               colorMode:'0', fg:'#ffffff', fg2:'#5a4a7a', bg:'#07060c', glow:0.7, glowRadius:1.8, vignette:0.5, splatMix:0.55, splatK:15, splatSize:2.4, splatOpacity:0.3, splatDensity:1.3 },
-  splatTint: { name:'Splat-tinted characters', splat:true, blendMode:'1', splatMix:0.6, matMode:'parts', partPalette:'ocean', lightOnly:true, colorMode:'0', fg:'#cfd6e0',
-               bg:'#040404', glow:0.8, glowRadius:1.4, rampPreset:'detailed', ramp:RAMPS.detailed },
-  splatDissolve:{ name:'Dissolve: ASCII ↔ splats', splat:true, blendMode:'2', splatMix:1, blendAnim:true, blendSpeed:0.5, matMode:'parts', partPalette:'neon',
-               lightOnly:true, colorMode:'1', bg:'#05030a', glow:0.6, glowRadius:1.5, vignette:0.5, splatShade:0.9 },
-  splatWipe: { name:'Scanning wipe', splat:true, blendMode:'3', splatMix:1, blendAnim:true, blendSpeed:0.7, colorMode:'0', fg:'#3dff7a', bg:'#020703',
-               glow:1.0, scan:0.25, vignette:0.6, splatShade:0.8 },
-  splatCloud:{ name:'Splat cloud', splat:true, blendMode:'5', splatMix:1, splatRound:true, splatWobble:0.5, splatExplode:0.12, splatSize:1.3, splatK:4, splatDensity:1.8, splatOpacity:0.7, splatShade:0.9,
-               matMode:'parts', partPalette:'pastel', lightOnly:true, bg:'#030305', bgMode:'2', bgFx:'#9fb3ff', bgAlpha:0.6, glow:0.35, glowRadius:2, vignette:0.6, splatVary:0.5 },
+  wireHolo:  { name:'Wire hologram', wire:true, wireBlend:'0', wireFx:'1', wireColor:'1', wireCol:'#7fe7ff', colorMode:'2', fg:'#bff4ff', fg2:'#0d3a4a',
+               bg:'#02060a', glow:1.1, glowRadius:1.4, scan:0.3, vignette:0.5, flicker:0.15, depthFog:0.5 },
+  wireAscii: { name:'ASCII wireframe', wire:true, wireBlend:'2', wireFx:'2', wireSpeed:1.2, fg:'#3dff7a', fg2:'#0d4a22', bg:'#020703', glow:1.0, glowRadius:1.2,
+               vignette:0.5, relief:0, extrude:0 },
+  wireBuild: { name:'Wireframe build', wire:true, wireBlend:'3', wireFx:'3', wireColor:'2', matMode:'parts', partPalette:'neon', lightOnly:true, colorMode:'1',
+               bg:'#05030a', glow:1.1, glowRadius:1.5, vignette:0.5 },
+  wireDissolve:{ name:'Dissolve: ASCII ↔ wires', wire:true, wireBlend:'4', wireFx:'2', wireColor:'3', blendAnim:true, blendSpeed:0.5, colorMode:'2',
+               fg:'#ffffff', fg2:'#3b2a6e', bg:'#05030a', glow:0.9, glowRadius:1.5, vignette:0.5 },
+  wireWipe:  { name:'Wire scanning wipe', wire:true, wireBlend:'5', wireFx:'1', blendAnim:true, blendSpeed:0.7, fg:'#3dff7a', bg:'#020703', glow:1.0, scan:0.25, vignette:0.6 },
+  wireBoom:  { name:'Exploding wires', wire:true, wireBlend:'6', wireFx:'6', wireColor:'3', wireXray:true, wireSpeed:0.8, bg:'#000004', bgMode:'2',
+               bgFx:'#9fb3ff', bgAlpha:0.6, glow:1.3, glowRadius:1.6, vignette:0.6 },
+  wireGlitch:{ name:'Glitch wires', wire:true, wireBlend:'0', wireFx:'4', wireColor:'1', wireCol:'#ff2bd6', fg:'#00f0ff', fg2:'#102040', colorMode:'2', bg:'#05030a',
+               glitch:0.35, scramble:0.15, chroma:0.6, glow:0.9, scan:0.2, flicker:0.3 },
+  wireElectric:{ name:'Electric', wire:true, wireBlend:'1', wireFx:'7', wireColor:'1', wireCol:'#9fd8ff', fg:'#e8f4ff', fg2:'#1a2a55', colorMode:'2', bg:'#02030a',
+               glow:1.6, glowRadius:1.8, sparkle:0.4, vignette:0.6 },
+  rebuild:   { name:'Rebuilding scan', reveal:'1', revealSpeed:0.6, scramble:0.1, fg:'#3dff7a', fg2:'#0d4a22', colorMode:'2', bg:'#020703', glow:1.0, scan:0.25, vignette:0.5 },
+  wavy:      { name:'Wavy rainbow', wave:0.8, hueCycle:0.6, matMode:'parts', partPalette:'vivid', colorMode:'1', lightOnly:true, bg:'#05030a', glow:0.9, sparkle:0.3, pulse:0.3 },
 };
 const S = {
-  shape:'knot', spin:0.35, floor:false,
+  shape:'template', spin:0.35, floor:false,
   matMode:'own', objColor:'#ffffff', partPalette:'vivid', texRepeat:1, lightOnly:true,
   rampPreset:'classic', ramp:RAMPS.classic, font:"'JetBrains Mono'", fontSize:12, charW:1, lineH:1.2,
   bold:false, crisp:false, keepDark:false,
@@ -354,7 +381,7 @@ const S = {
   colorMode:'0', fg:'#3dff7a', fg2:'#0d4a22', bg:'#030805', sat:1, normColor:true,
   bgMode:'0', bgRamp:'', bgFx:'#3dff7a', bgAlpha:0.35, bgSpeed:1, bgScale:1, bgDensity:0.5,
   glow:0.6, glowRadius:1, trails:0, scan:0, scanSize:3, curve:0, chroma:0, vignette:0.3, grain:0, flicker:0,
-  ...SPLAT_BASE,
+  ...WIRE_BASE, ...ANIM_BASE,
   depthFog:0.45, depthSize:0.15, relief:0.5, extrude:2, extrudeShade:0.65,
   fov:35,
 };
@@ -480,7 +507,8 @@ const rtScreen = mkRT(THREE.UnsignedByteType, THREE.LinearFilter, false);
 const rtTrail  = [mkRT(THREE.UnsignedByteType, THREE.LinearFilter, false), mkRT(THREE.UnsignedByteType, THREE.LinearFilter, false)];
 const rtGlowA  = mkRT(THREE.HalfFloatType, THREE.LinearFilter, false);
 const rtGlowB  = mkRT(THREE.HalfFloatType, THREE.LinearFilter, false);
-const rtSplat  = mkRT(THREE.HalfFloatType, THREE.LinearFilter, true);   // accumulated gaussian splats (rgb·a, a)
+const rtWire   = mkRT(THREE.HalfFloatType, THREE.LinearFilter, true);   // wireframe layer, premultiplied (rgb·a, a)
+const rtWireCell = mkRT(THREE.HalfFloatType, THREE.NearestFilter, true); // the same wires at one pixel per character cell
 let trailIdx = 0, trailReset = true;
 
 // ================================================================ shaders
@@ -501,6 +529,8 @@ const glyphMat = new THREE.ShaderMaterial({
     contrast:{value:1}, brightness:{value:0}, gamma:{value:1}, invert:{value:0},
     edgeOn:{value:1}, edgeThresh:{value:1}, depthW:{value:1}, normalW:{value:1},
     time:{value:0}, bgMode:{value:0}, bgStart:{value:14}, bgLen:{value:10}, bgScale:{value:1}, bgDensity:{value:0.5},
+    ftime:{value:0}, scramble:{value:0}, wave:{value:0}, glitch:{value:0}, reveal:{value:0}, revealSpeed:{value:0.6},
+    tWireCell:{value:rtWireCell.texture}, wireCellOn:{value:0},
   },
   vertexShader: quadVert,
   fragmentShader: /* glsl */`
@@ -508,6 +538,7 @@ const glyphMat = new THREE.ShaderMaterial({
     uniform sampler2D tColor, tShade, tND; uniform vec2 grid; uniform float cellAspect, useShade, ss, rampLen, minIdx;
     uniform float contrast, brightness, gamma, invert, edgeOn, edgeThresh, depthW, normalW;
     uniform float time, bgMode, bgStart, bgLen, bgScale, bgDensity;
+    uniform float ftime, scramble, wave, glitch, reveal, revealSpeed, wireCellOn; uniform sampler2D tWireCell;
     varying vec2 vUv;
     ${HASH}
 
@@ -584,13 +615,19 @@ const glyphMat = new THREE.ShaderMaterial({
     void main() {
       vec2 px = 1.0 / grid;
       vec2 cell = floor(vUv * grid);
-      vec2 uv = (cell + 0.5) * px;
+      vec2 scell = cell;                                      // where the model is sampled (wave / glitch shift it)
+      if (wave > 0.0) scell.x += floor(sin(cell.y * 0.32 + ftime * 2.6) * wave * 2.5 + 0.5);
+      if (glitch > 0.0) {
+        float band = floor(cell.y / 2.0), tk = floor(ftime * 11.0);
+        if (hash12(vec2(band, tk)) < glitch * 0.22) scell.x += floor((hash12(vec2(band * 7.13, tk + 3.0)) - 0.5) * glitch * 30.0);
+      }
+      vec2 uv = (scell + 0.5) * px;
 
       // average the supersampled buffers over this cell
       vec3 c = vec3(0.0), sh = vec3(0.0); float cnt = 0.0; vec2 tpx = px / ss;
       for (int i = 0; i < 4; i++) { if (float(i) >= ss) break;
         for (int j = 0; j < 4; j++) { if (float(j) >= ss) break;
-          vec2 su = cell * px + (vec2(float(i), float(j)) + 0.5) * tpx;
+          vec2 su = scell * px + (vec2(float(i), float(j)) + 0.5) * tpx;
           c += texture2D(tColor, su).rgb;
           if (useShade > 0.5) sh += texture2D(tShade, su).rgb;
           cnt += 1.0; } }
@@ -598,7 +635,17 @@ const glyphMat = new THREE.ShaderMaterial({
       vec3 lc = useShade > 0.5 ? pow(max(sh / cnt, 0.0), vec3(1.0 / 2.2)) : c;
 
       vec4 nd = texture2D(tND, uv);
-      if (nd.a > 0.9985) {                                    // empty cell -> animated background
+      if (uv.x < 0.0 || uv.x > 1.0) nd = vec4(0.0, 0.0, 1.0, 1.0);
+      vec4 wc = wireCellOn > 0.5 ? texture2D(tWireCell, uv) : vec4(0.0);
+      bool onWire = wc.a > 0.12;
+      float rv = 0.0, prog = 9.0;                             // reveal sweep position
+      if (reveal > 0.5) {
+        vec2 q = cell / grid;
+        rv = reveal < 1.5 ? q.y : (reveal < 2.5 ? q.x : length((q - 0.5) * vec2(grid.x / (grid.y * cellAspect), 1.0)) * 1.5);
+        prog = fract(ftime * revealSpeed * 0.2) * 1.5 - 0.2;
+      }
+      bool empty = (nd.a > 0.9985 && !onWire) || (wireCellOn > 0.5 && !onWire) || rv > prog;
+      if (empty) {                                            // empty cell -> animated background
         vec2 b = background(cell);
         float idx = 0.0;
         if (b.x > 0.03) {
@@ -614,7 +661,12 @@ const glyphMat = new THREE.ShaderMaterial({
       L = clamp((L - 0.5) * contrast + 0.5 + brightness, 0.0, 1.0);
       L = pow(L, gamma);
       if (invert > 0.5) L = 1.0 - L;
-      float idx = max(floor(L * (rampLen - 1.0) + 0.5), minIdx);
+      if (wireCellOn > 0.5) {                                 // ASCII wireframe: density follows the wire brightness
+        vec3 wcol = wc.rgb / max(wc.a, 1e-3);
+        if (nd.a > 0.9985) { c = clamp(wcol, 0.0, 1.0); L = 0.0; } else c = mix(c, clamp(wcol, 0.0, 1.0), 0.35);
+        L = clamp(max(L * 0.5, dot(wc.rgb, vec3(0.3, 0.5, 0.2)) * 1.3), 0.2, 1.0);
+      }
+      float idx = max(floor(L * (rampLen - 1.0) + 0.5), max(minIdx, wireCellOn));
 
       if (edgeOn > 0.5) {
         vec3 gxN = vec3(0.0), gyN = vec3(0.0); float gxD = 0.0, gyD = 0.0, dSum = 0.0, iSum = 0.0, minDot = 1.0;
@@ -640,6 +692,10 @@ const glyphMat = new THREE.ShaderMaterial({
           idx = rampLen + e;
         }
       }
+      float tk = floor(ftime * 14.0);
+      if (scramble > 0.0 && hash12(cell * 1.31 + tk * vec2(1.7, 3.1)) < scramble * 0.5)
+        idx = 1.0 + floor(hash12(cell + tk * vec2(0.37, 2.9)) * (rampLen - 1.0));
+      if (reveal > 0.5 && prog - rv < 0.035) { idx = rampLen - 1.0; c = mix(c, vec3(1.0), 0.6); }   // bright leading edge
       gl_FragColor = vec4(idx / 255.0, c);
     }`,
 });
@@ -652,25 +708,22 @@ const displayMat = new THREE.ShaderMaterial({
     fg:{value:new THREE.Vector3(1,1,1)}, fg2:{value:new THREE.Vector3()}, bg:{value:new THREE.Vector3()},
     bgFx:{value:new THREE.Vector3()}, bgAlpha:{value:0.4}, bgMode:{value:0},
     sat:{value:1}, normColor:{value:1},
-    tSplat:{value:rtSplat.texture}, res:{value:new THREE.Vector2(1,1)}, splatOn:{value:0}, blendMode:{value:0},
-    splatMix:{value:1}, splatDensity:{value:2}, blendAmt:{value:0.5}, blendScale:{value:1}, time:{value:0},
+    tWire:{value:rtWire.texture}, res:{value:new THREE.Vector2(1,1)}, wireOn:{value:0}, wireBlend:{value:0},
+    wireMix:{value:1}, blendAmt:{value:0.5}, blendScale:{value:1}, time:{value:0},
+    sparkle:{value:0}, hueCycle:{value:0}, pulse:{value:0},
     tND:{value:rtND.texture}, dNear:{value:0}, dFar:{value:1}, depthFog:{value:0}, depthSize:{value:0},
     relief:{value:0}, extrude:{value:0}, extrudeShade:{value:0.7}, lightV:{value:new THREE.Vector3(0, 0, 1)},
   },
   vertexShader: quadVert,
   fragmentShader: /* glsl */`
     precision highp float;
-    uniform sampler2D tGlyph, tAtlas, tSplat; uniform vec2 grid, cellPx, offset, res;
+    uniform sampler2D tGlyph, tAtlas, tWire; uniform vec2 grid, cellPx, offset, res;
     uniform float nGlyphs, rampLen, bgStart, mode, crisp, sat, normColor, bgAlpha, bgMode;
-    uniform float splatOn, blendMode, splatMix, splatDensity, blendAmt, blendScale, time;
+    uniform float wireOn, wireBlend, wireMix, blendAmt, blendScale, time, sparkle, hueCycle, pulse;
     uniform vec3 fg, fg2, bg, bgFx;
     uniform sampler2D tND; uniform float dNear, dFar, depthFog, depthSize, relief, extrude, extrudeShade; uniform vec3 lightV;
     ${HASH}
-    vec3 splatColor(vec2 fragPx, out float cov) {
-      vec4 sp = texture2D(tSplat, fragPx / res);
-      cov = 1.0 - exp(-sp.a * splatDensity);
-      return sp.rgb / max(sp.a, 1e-4);
-    }
+    vec3 hueRot(vec3 c, float a) { const vec3 k = vec3(0.57735); float ca = cos(a); return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca); }
     // Glyph coverage at pixel q. Model glyphs shrink with distance (depthSize); dz = 0 near .. 1 far.
     float glyphAt(vec2 q, out vec2 cell, out vec2 local, out vec4 g, out float idx, out vec4 nd, out float dz) {
       cell = floor(q / cellPx); idx = 0.0; dz = 1.0; g = vec4(0.0); nd = vec4(0.0, 0.0, 1.0, 1.0); local = vec2(0.5);
@@ -720,6 +773,9 @@ const displayMat = new THREE.ShaderMaterial({
         m *= bgAlpha * (0.35 + 0.65 * g.g);
       } else {
         col = glyphColor(g, idx, nd, dz);
+        if (hueCycle > 0.0) col = clamp(hueRot(col, time * hueCycle + cell.y * 0.03), 0.0, 1.0);
+        if (pulse > 0.0) col *= 1.0 + pulse * 0.6 * sin(time * 3.0 - cell.y * 0.18);
+        if (sparkle > 0.0 && hash12(cell + floor(time * 9.0) * vec2(3.1, 7.7)) < sparkle * 0.06) col = mix(col, vec3(1.0), 0.85);
         if (relief > 0.0 && m > 0.0) {                          // bevel: stroke edges facing the light catch it
           vec2 L = normalize(lightV.xy + vec2(1e-4)) / cellPx * (1.0 - depthSize * dz);
           vec2 ax = vec2((idx + clamp(local.x - L.x, 0.0, 1.0)) / nGlyphs, clamp(local.y - L.y, 0.0, 1.0));
@@ -745,37 +801,30 @@ const displayMat = new THREE.ShaderMaterial({
         }
       }
 
-      if (splatOn < 0.5) { gl_FragColor = vec4(mix(mix(bg, ec, em), col, m), 1.0); return; }
+      vec3 ascii = mix(mix(bg, ec, em), col, m);
+      if (wireOn < 0.5) { gl_FragColor = vec4(ascii, 1.0); return; }
 
-      // ---- merge with the gaussian splat layer
+      // ---- merge with the wireframe layer (premultiplied)
+      vec4 w = texture2D(tWire, gl_FragCoord.xy / res) * wireMix;
       bool bgGlyph = idx >= bgStart;
-      float cov; vec3 sc = splatColor(gl_FragCoord.xy, cov);
-      vec3 ascii = mix(bg, col, m);
+      vec3 bgOnly = bgGlyph ? mix(bg, col, m) : bg;
       vec3 outc;
-      if (blendMode < 0.5) {                                  // splats underneath the characters
-        outc = mix(mix(bg, sc, cov * splatMix), col, m);
-      } else if (blendMode < 1.5) {                           // characters take the splat colour
-        float ccov; vec3 cc = splatColor((cell + 0.5) * cellPx + offset, ccov);
-        if (normColor > 0.5) cc = cc / max(max(cc.r, max(cc.g, cc.b)), 0.08);
-        vec3 gcol = bgGlyph ? col : mix(col, cc, ccov);
-        outc = mix(mix(bg, sc, cov * splatMix * 0.45), gcol, m);
-      } else if (blendMode < 3.5) {                           // dissolve / wipe, decided per character cell
+      if (wireBlend < 0.5 || (wireBlend > 2.5 && wireBlend < 3.5)) {     // wires over the characters
+        outc = ascii * (1.0 - min(w.a, 1.0)) + w.rgb;
+      } else if (wireBlend < 1.5) {                                     // wires under the characters
+        outc = mix(mix(bgOnly * (1.0 - min(w.a, 1.0)) + w.rgb, ec, em), col, bgGlyph ? 0.0 : m);
+      } else if (wireBlend < 5.5) {                                     // dissolve / wipe per character cell
         vec2 q = vec2(cell.x, cell.y * cellPx.y / cellPx.x) / blendScale;
         float n = vnoise(q * 0.08 + time * 0.15) * 0.65 + vnoise(q * 0.45) * 0.35;
-        if (blendMode > 2.5) n = mix(cell.x / grid.x, n, 0.3);
+        if (wireBlend > 4.5) n = mix(cell.x / grid.x, n, 0.3);
         float thr = blendAmt * 1.1 - 0.05;
-        vec3 splatSide = mix(bg, sc, cov * splatMix);
-        if (bgGlyph) splatSide = mix(splatSide, col, m);
-        outc = n < thr ? splatSide : ascii;
+        vec3 wireSide = bgOnly * (1.0 - min(w.a, 1.0)) + w.rgb;
+        outc = n < thr ? wireSide : ascii;
         float band = 1.0 - smoothstep(0.0, 0.045, abs(n - thr));     // glowing seam of characters
         if (n >= thr && band > 0.0 && !bgGlyph) outc = mix(outc, mix(bg, mix(col, vec3(1.0), 0.6) * 1.4, m), band);
-      } else if (blendMode < 4.5) {                           // additive light
-        outc = ascii + sc * cov * splatMix * 0.8;
-      } else {                                                // splats only (background pattern stays)
-        outc = mix(bg, sc, cov * splatMix);
-        if (bgGlyph) outc = mix(outc, col, m);
+      } else {                                                          // wires only (background pattern stays)
+        outc = bgOnly * (1.0 - min(w.a, 1.0)) + w.rgb;
       }
-      if (blendMode < 4.5) outc = mix(outc, ec, em * (1.0 - m));
       gl_FragColor = vec4(outc, 1.0);
     }`,
 });
@@ -907,7 +956,8 @@ function layout() {
   rtTrail.forEach(rt => rt.setSize(W, H));
   const gw = Math.max(1, Math.round(W / 4)), gh = Math.max(1, Math.round(H / 4));
   rtGlowA.setSize(gw, gh); rtGlowB.setSize(gw, gh);
-  rtSplat.setSize(W, H);
+  rtWire.setSize(W, H);
+  rtWireCell.setSize(G.cols, G.rows);
   displayMat.uniforms.res.value.set(W, H);
   trailReset = true;
   camera.aspect = (G.cols * G.cw) / (G.rows * G.ch);
@@ -935,6 +985,10 @@ function prepare(obj) {
     if (o.isMesh) {
       const g = o.geometry;
       if (!g.attributes.normal) g.computeVertexNormals();
+      for (const m of [].concat(o.material)) {
+        if (m && m.color && !m.map && m.color.r + m.color.g + m.color.b < 0.03) m.color.setRGB(1, 1, 1);
+        if (m && m.transparent && m.opacity >= 0.99) m.transparent = false;
+      }
       o.userData.ownMat = o.material;
       if (o.isSkinnedMesh) o.frustumCulled = false;
     }
@@ -967,6 +1021,7 @@ function setModel(obj, animClips = []) {
   assignPartColors();
   applyMaterials();
   fixTexturesWhenLoaded(obj);
+  scheduleWires(0);
 }
 const escapeHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
 
@@ -985,7 +1040,6 @@ function assignPartColors() {
   if (paletteSeed) order.sort((a, b) => Math.sin(a * 91.7 + paletteSeed) - Math.sin(b * 91.7 + paletteSeed));
   order.forEach((pi, i) => parts[pi].userData.partMat.color.set(paletteColor(i)));
   buildPartsUI();
-  scheduleSplats();
 }
 function buildPartsUI() {
   const box = document.getElementById('parts');
@@ -995,7 +1049,6 @@ function buildPartsUI() {
     + (parts.length > shown.length ? `<span class="hint">+${parts.length - shown.length} more parts</span>` : '');
   box.querySelectorAll('[data-part]').forEach(el => el.addEventListener('input', () => {
     parts[+el.dataset.part].userData.partMat.color.set(el.value);
-    scheduleSplats(150);
   }));
 }
 
@@ -1021,7 +1074,6 @@ function applyMaterials() {
   document.getElementById('plainBox').style.display = S.matMode === 'plain' ? '' : 'none';
   document.getElementById('partsBox').style.display = S.matMode === 'parts' ? '' : 'none';
   document.getElementById('texBox').style.display = S.matMode === 'texture' ? '' : 'none';
-  scheduleSplats();
   if (!current) return;
   current.traverse(o => {
     if (!o.isMesh) return;
@@ -1030,6 +1082,24 @@ function applyMaterials() {
     else if (S.matMode === 'texture') { if (userTex) ensureUV(o.geometry); o.material = userTex ? texMat : plainMat; }
     else o.material = o.userData.ownMat;
   });
+}
+
+// The default model: the project's template character (OBJ + MTL shipped next to the page)
+async function loadTemplate() {
+  try {
+    const base = 'models/template/';
+    const mats = await new MTLLoader().setPath(base).loadAsync('Cristiano_Template.mtl');
+    mats.preload();
+    const obj = await new OBJLoader().setMaterials(mats).setPath(base).loadAsync('Cristiano_Template.obj');
+    if (S.shape !== 'template') return;               // user picked something else meanwhile
+    modelFlipY = true;
+    prepare(obj);
+    setModel(obj);
+  } catch (err) {
+    console.error(err);
+    toast('Could not load the template character', 3000);
+    setModel(primitive('knot'));
+  }
 }
 
 function primitive(kind) {
@@ -1057,58 +1127,6 @@ function primitive(kind) {
   return obj;
 }
 
-// ================================================================ gaussian splats generated from the model surface
-// Each splat is an instanced quad with a gaussian falloff, accumulated additively (rgb·a, a) so no depth sort is needed.
-const splatGroup = new THREE.Group();
-scene.add(splatGroup);
-const SPLAT_LAYER = 1;
-const splatMat = new THREE.ShaderMaterial({
-  uniforms: {
-    size:{value:1}, opacity:{value:0.6}, time:{value:0}, wobble:{value:0}, explode:{value:0},
-    billboard:{value:0}, shade:{value:0.6}, vary:{value:0.3}, lightDir:{value:new THREE.Vector3(0, 0, 1)},
-  },
-  vertexShader: /* glsl */`
-    attribute vec3 iPos, iNormal, iColor; attribute float iScale, iSeed;
-    uniform float size, time, wobble, explode, billboard, shade, vary; uniform vec3 lightDir;
-    varying vec2 vQ; varying vec3 vCol;
-    void main() {
-      vec3 p = iPos + iNormal * explode * (0.3 + iSeed) * 0.6
-             + wobble * iScale * vec3(sin(time * 1.3 + iSeed * 40.0), sin(time * 1.7 + iSeed * 73.0), sin(time * 1.1 + iSeed * 19.0));
-      vec4 mv = modelViewMatrix * vec4(p, 1.0);
-      float objScale = length(modelViewMatrix[0].xyz);
-      float s = size * iScale * objScale;
-      vec3 nv = normalize(normalMatrix * iNormal);
-      vec2 corner = position.xy * 2.5;               // quad covers ±2.5 sigma
-      if (billboard > 0.5) mv.xy += corner * s;
-      else {                                          // flat disc lying on the surface
-        vec3 t = normalize(cross(nv, abs(nv.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
-        vec3 b = cross(nv, t);
-        mv.xyz += (t * corner.x + b * corner.y) * s;
-      }
-      mv.xyz += normalize(-mv.xyz) * s * 1.5;         // lift off the surface so the depth prepass doesn't clip it
-      float lit = max(dot(nv, lightDir), 0.0) * 0.85 + 0.25;
-      vCol = iColor * mix(1.0, lit, shade);
-      // per-splat variation in brightness and tint gives the blotchy gaussian-splat texture
-      vec3 jit = vec3(fract(iSeed * 7.13), fract(iSeed * 13.71), fract(iSeed * 23.17)) - 0.5;
-      vCol = clamp(vCol * (1.0 + (fract(iSeed * 3.7) - 0.5) * vary * 1.2) + jit * vary * 0.25, 0.0, 1.0);
-      vQ = corner;
-      gl_Position = projectionMatrix * mv;
-    }`,
-  fragmentShader: /* glsl */`
-    uniform float opacity; varying vec2 vQ; varying vec3 vCol;
-    void main() {
-      float r2 = dot(vQ, vQ);
-      if (r2 > 6.25) discard;
-      float a = exp(-0.5 * r2) * opacity;
-      gl_FragColor = vec4(vCol * a, a);
-    }`,
-  transparent: true, depthWrite: false, depthTest: true,
-  blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
-  blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
-  side: THREE.DoubleSide,
-});
-const splatLinks = [];   // { splat, src }
-let splatCount = 0, splatTimer = 0, splatRetries = 0;
 
 const texCache = new Map();
 function texData(tex) {
@@ -1186,118 +1204,200 @@ function fixTextures(obj) {
 }
 function fixTexturesWhenLoaded(obj, tries = 0) {
   if (fixTextures(obj) && tries < 30) setTimeout(() => fixTexturesWhenLoaded(obj, tries + 1), 250);
-  else scheduleSplats();
 }
 
-function clearSplats() {
-  for (const l of splatLinks) { splatGroup.remove(l.splat); l.splat.geometry.dispose(); }
-  splatLinks.length = 0; splatCount = 0;
+// ================================================================ wireframe layer
+// Each mesh gets a non-indexed copy with barycentric coordinates, so edges are drawn in the
+// fragment shader with exact pixel widths, follow skinning, and know their position along the
+// edge (for travelling pulses / draw-on). Edges between near-coplanar faces can be hidden.
+const WIRE_LAYER = 1;
+const wireGroup = new THREE.Group();
+scene.add(wireGroup);
+const wireLinks = [];   // { wire, src }
+let wireTimer = 0, wireModel = null;
+const wireU = {
+  time:{value:0}, fx:{value:0}, speed:{value:1}, width:{value:1}, angle:{value:1}, explode:{value:0}, jitter:{value:0},
+  colMode:{value:0}, wireCol:{value:new THREE.Vector3(1, 1, 1)}, fg:{value:new THREE.Vector3(1, 1, 1)},
+};
+const WIRE_VS = /* glsl */`
+  #include <common>
+  #include <skinning_pars_vertex>
+  attribute vec3 bary, edgeAng, faceN; attribute float seed;
+  uniform float time, speed, explode, jitter, fx;
+  varying vec3 vBary, vEdge, vW; varying float vSeed;
+  ${HASH}
+  void main() {
+    #include <skinbase_vertex>
+    #include <begin_vertex>
+    #include <skinning_vertex>
+    vec4 wp = modelMatrix * vec4(transformed, 1.0);
+    vec3 wn = normalize(mat3(modelMatrix) * faceN + 1e-6);
+    float tt = time * speed;
+    float ex = explode;
+    if (fx > 5.5 && fx < 6.5) ex += pow(0.5 + 0.5 * sin(tt * 1.4 - length(wp.xyz) * 2.0), 3.0) * 0.35;
+    wp.xyz += wn * ex * 0.3 * (0.7 + seed * 0.6);
+    float j = max(jitter, (fx > 3.5 && fx < 4.5) ? 0.25 : 0.0);
+    if (j > 0.0) {
+      float tk = floor(tt * 12.0);
+      if (hash12(vec2(seed * 91.0, tk)) < 0.12 + j * 0.3)
+        wp.xyz += (vec3(hash12(vec2(seed, tk + 1.0)), hash12(vec2(seed, tk + 2.0)), hash12(vec2(seed, tk + 3.0))) - 0.5) * j * 0.3;
+    }
+    vBary = bary; vEdge = edgeAng; vW = wp.xyz; vSeed = seed;
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }`;
+const WIRE_FS = /* glsl */`
+  uniform float time, speed, width, angle, colMode, fx; uniform vec3 wireCol, fg, partCol;
+  varying vec3 vBary, vEdge, vW; varying float vSeed;
+  ${HASH}
+  vec3 hsv2rgb(vec3 c) { vec3 p = abs(fract(c.xxx + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0); return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y); }
+  void main() {
+    vec3 d = max(fwidth(vBary), vec3(1e-5));
+    vec3 e = vBary / d + step(vEdge + 0.001, vec3(angle)) * 1e5;   // pixel distance to each edge; flat edges hidden
+    float dist = min(e.x, min(e.y, e.z));
+    float hw = width * 0.5;
+    float a = 1.0 - smoothstep(hw - 0.5, hw + 0.5, dist);
+    if (a < 0.01) discard;
+    float t = e.x <= min(e.y, e.z) ? vBary.y : (e.y <= e.z ? vBary.z : vBary.x);   // 0..1 along the edge
+    float tt = time * speed, inten = 1.0;
+    if (fx > 0.5 && fx < 1.5) {                       // scan sweep
+      float y = mod(tt * 0.7, 3.4) - 1.7;
+      inten = 0.25 + 1.6 * exp(-pow((vW.y - y) * 5.0, 2.0));
+    } else if (fx > 1.5 && fx < 2.5) {                // data pulses running along the edges
+      float ph = fract(t * 1.5 - tt * 0.9 + vSeed * 9.0);
+      inten = 0.25 + 1.8 * pow(ph, 6.0);
+    } else if (fx > 2.5 && fx < 3.5) {                // draw-on build, bottom to top, then fade and repeat
+      float cyc = fract(tt * 0.12);
+      float start = (vW.y + 1.3) / 2.6 * 0.8 + vSeed * 0.2;
+      float grow = clamp((cyc * 1.5 - start) * 6.0, 0.0, 1.0);
+      if (t > grow) discard;
+      inten = grow < 1.0 ? 2.0 : 1.0;
+      a *= 1.0 - smoothstep(0.85, 1.0, cyc);
+    } else if (fx > 3.5 && fx < 4.5) {                // glitch flicker
+      float h = hash12(vec2(vSeed * 113.0, floor(tt * 10.0)));
+      if (h < 0.25) discard;
+      inten = h > 0.93 ? 2.2 : 0.9;
+    } else if (fx > 4.5 && fx < 5.5) {                // ripple rings from the centre
+      inten = 0.25 + 1.6 * pow(0.5 + 0.5 * sin(length(vW) * 9.0 - tt * 4.0), 5.0);
+    } else if (fx > 6.5) {                            // electric crawl
+      float sp = pow(max(sin(t * 18.0 - tt * 14.0 + vSeed * 50.0), 0.0), 12.0);
+      float on = step(0.55, hash12(vec2(vSeed * 37.0, floor(tt * 2.0 + vSeed))));
+      inten = 0.2 + 2.2 * sp * on + 0.15 * hash12(vec2(vSeed, floor(tt * 20.0)));
+    }
+    vec3 col = colMode < 0.5 ? fg : (colMode < 1.5 ? wireCol : (colMode < 2.5 ? partCol
+             : hsv2rgb(vec3(fract(vW.y * 0.25 + tt * 0.08 + vSeed * 0.05), 0.75, 1.0))));
+    gl_FragColor = vec4(col * inten * a, a * clamp(inten, 0.0, 1.0));
+  }`;
+
+function wireGeometry(src) {
+  const g = src.index ? src.toNonIndexed() : src.clone();
+  g.clearGroups();
+  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k);
+  g.morphAttributes = {};
+  const pos = g.attributes.position, n = pos.count - (pos.count % 3), tris = n / 3;
+  g.computeBoundingSphere();
+  const q = 1e5 / (g.boundingSphere.radius || 1);
+  const vk = new Array(n);
+  for (let i = 0; i < n; i++) vk[i] = Math.round(pos.getX(i) * q) + ',' + Math.round(pos.getY(i) * q) + ',' + Math.round(pos.getZ(i) * q);
+  const fn = new Float32Array(tris * 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < tris; t++) {
+    a.fromBufferAttribute(pos, t * 3); b.fromBufferAttribute(pos, t * 3 + 1); c.fromBufferAttribute(pos, t * 3 + 2);
+    b.sub(a); c.sub(a); b.cross(c);
+    const l = b.length(); if (l > 0) b.divideScalar(l);
+    fn[t * 3] = b.x; fn[t * 3 + 1] = b.y; fn[t * 3 + 2] = b.z;
+  }
+  // edge k of a triangle is the one opposite its vertex k
+  const ek = (t, k) => { const p = vk[t * 3 + (k + 1) % 3], r = vk[t * 3 + (k + 2) % 3]; return p < r ? p + '|' + r : r + '|' + p; };
+  const edges = new Map();
+  for (let t = 0; t < tris; t++) for (let k = 0; k < 3; k++) {
+    const key = ek(t, k), l = edges.get(key);
+    if (l) l.push(t); else edges.set(key, [t]);
+  }
+  const bary = new Float32Array(n * 3), edgeAng = new Float32Array(n * 3), faceN = new Float32Array(n * 3), seed = new Float32Array(n);
+  for (let t = 0; t < tris; t++) {
+    const ang = [180, 180, 180];
+    for (let k = 0; k < 3; k++) {
+      const l = edges.get(ek(t, k));
+      if (l.length === 2) {
+        const o = l[0] === t ? l[1] : l[0];
+        const dt = fn[t * 3] * fn[o * 3] + fn[t * 3 + 1] * fn[o * 3 + 1] + fn[t * 3 + 2] * fn[o * 3 + 2];
+        ang[k] = Math.acos(Math.min(1, Math.abs(dt) > 1 ? Math.sign(dt) : dt)) * 180 / Math.PI;
+      }
+    }
+    const sd = Math.random();
+    for (let v = 0; v < 3; v++) {
+      const i = t * 3 + v;
+      bary[i * 3 + v] = 1;
+      edgeAng.set(ang, i * 3);
+      faceN.set([fn[t * 3], fn[t * 3 + 1], fn[t * 3 + 2]], i * 3);
+      seed[i] = sd;
+    }
+  }
+  g.setAttribute('bary', new THREE.BufferAttribute(bary, 3));
+  g.setAttribute('edgeAng', new THREE.BufferAttribute(edgeAng, 3));
+  g.setAttribute('faceN', new THREE.BufferAttribute(faceN, 3));
+  g.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
+  return g;
 }
 
-function buildSplats() {
-  clearSplats();
-  if (!S.splat || !current) return;
-  // distribute the splat budget over meshes by (scaled) surface area
-  const meshes = [];
-  current.updateMatrixWorld(true);
+function clearWires() {
+  for (const l of wireLinks) { wireGroup.remove(l.wire); l.wire.geometry.dispose(); l.wire.material.dispose(); }
+  wireLinks.length = 0; wireModel = null;
+}
+function buildWires() {
+  clearWires();
+  if (!S.wire || !current) return;
   current.traverse(o => {
     if (!o.isMesh || !o.geometry.attributes.position) return;
-    const g = o.geometry, pos = g.attributes.position, idx = g.index;
-    const triCount = idx ? idx.count / 3 : pos.count / 3;
-    const cum = new Float32Array(triCount);
-    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-    let total = 0;
-    for (let t = 0; t < triCount; t++) {
-      const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
-      a.fromBufferAttribute(pos, i0); b.fromBufferAttribute(pos, i1); c.fromBufferAttribute(pos, i2);
-      total += b.sub(a).cross(c.sub(a)).length() * 0.5;
-      cum[t] = total;
-    }
-    const ws = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), ws);
-    const worldArea = total * Math.pow(Math.abs(ws.x * ws.y * ws.z), 2 / 3);
-    if (total > 0) meshes.push({ o, cum, total, worldArea, triCount });
+    const mat = new THREE.ShaderMaterial({
+      uniforms:{ ...wireU, partCol:{ value:new THREE.Vector3(1, 1, 1) } }, vertexShader:WIRE_VS, fragmentShader:WIRE_FS,
+      transparent:true, depthWrite:false, side:THREE.DoubleSide,
+      polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-4,
+      blending:THREE.CustomBlending, blendEquation:THREE.AddEquation,
+      blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor, blendSrcAlpha:THREE.OneFactor, blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
+    });
+    const geo = wireGeometry(o.geometry);
+    let wire;
+    if (o.isSkinnedMesh) { wire = new THREE.SkinnedMesh(geo, mat); wire.bind(o.skeleton, o.bindMatrix); }
+    else wire = new THREE.Mesh(geo, mat);
+    wire.frustumCulled = false;
+    wire.matrixAutoUpdate = false;
+    wire.layers.set(WIRE_LAYER);
+    wireGroup.add(wire);
+    wireLinks.push({ wire, src:o });
   });
-  const sumArea = meshes.reduce((s, m) => s + m.worldArea, 0) || 1;
-  const budget = Math.round(S.splatK * 1000);
-  const col = { r:1, g:1, b:1, pending:false };
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), p = new THREE.Vector3(), n = new THREE.Vector3();
-  const na = new THREE.Vector3(), nb = new THREE.Vector3(), nc = new THREE.Vector3();
-
-  for (const m of meshes) {
-    const N = Math.max(50, Math.round(budget * m.worldArea / sumArea));
-    const g = m.o.geometry, pos = g.attributes.position, nor = g.attributes.normal, uvA = g.attributes.uv, vcA = g.attributes.color, idx = g.index;
-    const groups = g.groups && g.groups.length ? g.groups : null;
-    const spacing = Math.sqrt(m.total / N);
-    const iPos = new Float32Array(N * 3), iNormal = new Float32Array(N * 3), iColor = new Float32Array(N * 3);
-    const iScale = new Float32Array(N), iSeed = new Float32Array(N);
-    for (let k = 0, miss = 0; k < N; k++) {
-      // pick a triangle by area (binary search on cumulative areas)
-      const r = Math.random() * m.total;
-      let lo = 0, hi = m.triCount - 1;
-      while (lo < hi) { const mid = (lo + hi) >> 1; if (m.cum[mid] < r) lo = mid + 1; else hi = mid; }
-      const t = lo;
-      const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
-      let s1 = Math.random(), s2 = Math.random();
-      if (s1 + s2 > 1) { s1 = 1 - s1; s2 = 1 - s2; }
-      const w0 = 1 - s1 - s2;
-      a.fromBufferAttribute(pos, i0); b.fromBufferAttribute(pos, i1); c.fromBufferAttribute(pos, i2);
-      p.copy(a).multiplyScalar(w0).addScaledVector(b, s1).addScaledVector(c, s2);
-      na.fromBufferAttribute(nor, i0); nb.fromBufferAttribute(nor, i1); nc.fromBufferAttribute(nor, i2);
-      n.copy(na).multiplyScalar(w0).addScaledVector(nb, s1).addScaledVector(nc, s2).normalize();
-      let u = null, v = null;
-      if (uvA) {
-        u = uvA.getX(i0) * w0 + uvA.getX(i1) * s1 + uvA.getX(i2) * s2;
-        v = uvA.getY(i0) * w0 + uvA.getY(i1) * s1 + uvA.getY(i2) * s2;
-      }
-      let vc = null;
-      if (vcA) vc = [0, 1, 2].map(ch => vcA.getComponent(i0, ch) * w0 + vcA.getComponent(i1, ch) * s1 + vcA.getComponent(i2, ch) * s2);
-      let matIndex = 0;
-      if (groups) { const vi = t * 3; const gr = groups.find(gg => vi >= gg.start && vi < gg.start + gg.count); if (gr) matIndex = gr.materialIndex || 0; }
-      surfaceColor(m.o, matIndex, u, v, vc, col);
-      if (col.a < 0.5 && miss < N * 4) { miss++; k--; continue; }   // transparent texel: sample elsewhere
-      iPos.set([p.x, p.y, p.z], k * 3); iNormal.set([n.x, n.y, n.z], k * 3); iColor.set([col.r, col.g, col.b], k * 3);
-      iScale[k] = spacing * (1 - S.splatJitter * 0.7 + Math.random() * S.splatJitter * 1.4);
-      iSeed[k] = Math.random();
-    }
-    const geo = new THREE.InstancedBufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
-    geo.setIndex([0, 1, 2, 0, 2, 3]);
-    geo.setAttribute('iPos', new THREE.InstancedBufferAttribute(iPos, 3));
-    geo.setAttribute('iNormal', new THREE.InstancedBufferAttribute(iNormal, 3));
-    geo.setAttribute('iColor', new THREE.InstancedBufferAttribute(iColor, 3));
-    geo.setAttribute('iScale', new THREE.InstancedBufferAttribute(iScale, 1));
-    geo.setAttribute('iSeed', new THREE.InstancedBufferAttribute(iSeed, 1));
-    geo.instanceCount = N;
-    const splat = new THREE.Mesh(geo, splatMat);
-    splat.frustumCulled = false;
-    splat.matrixAutoUpdate = false;
-    splat.layers.set(SPLAT_LAYER);
-    splatGroup.add(splat);
-    splatLinks.push({ splat, src:m.o });
-    splatCount += N;
-  }
-  // textures still loading (e.g. OBJ + MTL): try again shortly
-  if (col.pending && splatRetries < 8) { splatRetries++; scheduleSplats(600); } else splatRetries = 0;
+  wireModel = current;
 }
-function scheduleSplats(ms = 80) { clearTimeout(splatTimer); splatTimer = setTimeout(buildSplats, ms); }
+function scheduleWires(ms = 80) { clearTimeout(wireTimer); wireTimer = setTimeout(buildWires, ms); }
 
-function renderSplats() {
-  for (const l of splatLinks) { l.splat.matrix.copy(l.src.matrixWorld); l.splat.matrixWorldNeedsUpdate = true; }
-  const su = splatMat.uniforms;
-  su.size.value = S.splatSize; su.opacity.value = S.splatOpacity; su.wobble.value = S.splatWobble;
-  su.explode.value = S.splatExplode; su.billboard.value = S.splatRound ? 1 : 0; su.shade.value = S.splatShade; su.vary.value = S.splatVary;
-  su.time.value = fxTime;
-  su.lightDir.value.copy(keyLight.position).normalize().transformDirection(camera.matrixWorldInverse);
-  renderer.setRenderTarget(rtSplat);
-  renderer.setClearColor(0x000000, 0); renderer.clear();
-  // depth prepass with the real meshes so splats on the far side are hidden
+const tmpCol = new THREE.Color();
+function renderWires(cellToo) {
+  for (const l of wireLinks) {
+    l.wire.matrix.copy(l.src.matrixWorld); l.wire.matrixWorldNeedsUpdate = true;
+    const m = Array.isArray(l.src.material) ? l.src.material[0] : l.src.material;
+    tmpCol.copy(m && m.color ? m.color : tmpCol.setRGB(1, 1, 1)).convertLinearToSRGB();
+    l.wire.material.uniforms.partCol.value.set(tmpCol.r, tmpCol.g, tmpCol.b);
+    l.wire.material.depthTest = !S.wireXray;
+  }
+  wireU.time.value = fxTime; wireU.fx.value = +S.wireFx; wireU.speed.value = S.wireSpeed; wireU.angle.value = S.wireAngle;
+  wireU.explode.value = S.wireExplode; wireU.jitter.value = S.wireJitter; wireU.colMode.value = +S.wireColor;
+  hexV(S.wireCol, wireU.wireCol.value); hexV(S.fg, wireU.fg.value);
   floor.visible = false;
   renderer.autoClear = false;
-  withPassMaterials('nd', () => renderer.render(scene, camera));
-  renderer.clear(true, false, false);                  // keep the depth, drop the colour
-  camera.layers.set(SPLAT_LAYER);
-  renderer.render(scene, camera);
-  camera.layers.set(0);
+  renderer.setClearColor(0x000000, 0);
+  const targets = [[rtWire, S.wireWidth * G.dpr]];
+  if (cellToo) targets.push([rtWireCell, 1.4]);
+  for (const [rt, w] of targets) {
+    wireU.width.value = w;
+    renderer.setRenderTarget(rt); renderer.clear();
+    if (!S.wireXray) {                                 // depth of the solid model hides wires on the far side
+      withPassMaterials('nd', () => renderer.render(scene, camera));
+      renderer.clear(true, false, false);
+    }
+    camera.layers.set(WIRE_LAYER);
+    renderer.render(scene, camera);
+    camera.layers.set(0);
+  }
   renderer.autoClear = true;
   renderer.setClearColor(0x000000, 1);
   floor.visible = S.floor;
@@ -1411,6 +1511,7 @@ function applyState(st) {
   if ('rampPreset' in st && !('ramp' in st) && RAMPS[S.rampPreset]) S.ramp = RAMPS[S.rampPreset];
   if (userTex) userTex.repeat.set(S.texRepeat, S.texRepeat);
   if (S.partPalette !== prev.partPalette) assignPartColors();
+  if (S.wire !== prev.wire || (S.wire && !wireLinks.length)) scheduleWires(0);
   applyMaterials();
   camera.fov = S.fov; camera.updateProjectionMatrix();
   if ([...REBUILD].some(k => S[k] !== prev[k])) relayout();
@@ -1420,7 +1521,8 @@ function applyState(st) {
 function onChange(k) {
   if (k === 'rampPreset' && S.rampPreset !== 'custom') S.ramp = RAMPS[S.rampPreset];
   if (k === 'ramp') S.rampPreset = Object.keys(RAMPS).find(n => RAMPS[n] === S.ramp) || 'custom';
-  if (k === 'shape' && S.shape !== 'file') { modelFlipY = true; setModel(primitive(S.shape)); }
+  if (k === 'shape' && S.shape === 'template') loadTemplate();
+  else if (k === 'shape' && S.shape !== 'file') { modelFlipY = true; setModel(primitive(S.shape)); }
   if (k === 'matMode') {
     if (S.matMode !== 'plain' && S.colorMode !== '1') S.colorMode = '1';
     if (S.matMode === 'texture' && !userTex) document.getElementById('texFile').click();
@@ -1431,7 +1533,7 @@ function onChange(k) {
   if (k === 'texRepeat' && userTex) userTex.repeat.set(S.texRepeat, S.texRepeat);
   if (k === 'fov') { camera.fov = S.fov; camera.updateProjectionMatrix(); }
   if (k === 'trails') trailReset = true;
-  if (k === 'splatK' || k === 'splatJitter' || k === 'splat') scheduleSplats(k === 'splat' ? 0 : 200);
+  if (k === 'wire') scheduleWires(0);
   if (k === 'font') relayout();
   else if (REBUILD.has(k)) layout();
   syncUI();
@@ -1498,6 +1600,15 @@ function randomLook() {
   st.depthFog = +(rnd() * 0.7).toFixed(2); st.depthSize = rnd() < 0.4 ? +(rnd() * 0.35).toFixed(2) : 0;
   st.relief = +(rnd() * 0.9).toFixed(2); st.extrude = rnd() < 0.6 ? Math.round(rnd() * 10) / 2 : 0;
   st.extrudeShade = +(0.4 + rnd() * 0.5).toFixed(2);
+  if (rnd() < 0.3) Object.assign(st, { wire:true, wireBlend:pick(['0', '0', '1', '2', '3', '4', '5', '6']), wireFx:pick(['1', '2', '3', '4', '5', '6', '7']),
+    wireColor:pick(['0', '0', '1', '2', '3']), wireWidth:+(0.8 + rnd() * 1.6).toFixed(1), wireXray:rnd() < 0.25, wireSpeed:+(0.5 + rnd()).toFixed(2) });
+  if (rnd() < 0.25) st.scramble = +(rnd() * 0.3).toFixed(2);
+  if (rnd() < 0.2) st.wave = +(rnd() * 0.8).toFixed(2);
+  if (rnd() < 0.15) st.glitch = +(rnd() * 0.5).toFixed(2);
+  if (rnd() < 0.3) st.sparkle = +(rnd() * 0.5).toFixed(2);
+  if (rnd() < 0.2) st.hueCycle = +(rnd() * 1).toFixed(2);
+  if (rnd() < 0.2) st.pulse = +(rnd() * 0.5).toFixed(2);
+  if (rnd() < 0.12) st.reveal = pick(['1', '2', '3']);
   applyState(st);
   randomColours();
   trailReset = true;
@@ -1627,7 +1738,7 @@ const sph = (az, el, r = 6) => {
 };
 const hud = document.getElementById('hud');
 const clock = new THREE.Clock();
-let fpsT = 0, fpsN = 0, fps = 0, bgTime = 0, fxTime = 0;
+let fpsT = 0, fpsN = 0, fps = 0, bgTime = 0, fxTime = 0, orbitAng = 0;
 
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.1);
@@ -1637,7 +1748,8 @@ function frame() {
   if (mixer) mixer.update(dt);
   floor.visible = S.floor;
 
-  const keyDir = sph(S.lightAz, S.lightEl), rimDir = sph(S.lightAz + 160, 20);
+  orbitAng += S.lightOrbit * dt * 60;
+  const keyDir = sph(S.lightAz + orbitAng, S.lightEl), rimDir = sph(S.lightAz + orbitAng + 160, 20);
   if (S.lightFollow) { keyDir.applyQuaternion(camera.quaternion); rimDir.applyQuaternion(camera.quaternion); }
   keyLight.position.copy(keyDir); rimLight.position.copy(rimDir);
   keyLight.intensity = S.keyI; rimLight.intensity = S.rimI; hemi.intensity = S.ambI;
@@ -1648,8 +1760,15 @@ function frame() {
   if (useShade) withPassMaterials('shade', () => { renderer.setRenderTarget(rtShade); renderer.render(scene, camera); });
   withPassMaterials('nd', () => { renderer.setRenderTarget(rtND); renderer.render(scene, camera); });
 
+  // wireframe layer (also at one pixel per cell for the ASCII-wireframe blends)
+  const wireOn = S.wire && wireLinks.length > 0;
+  const wireAscii = wireOn && (S.wireBlend === '2' || S.wireBlend === '3');
+  if (wireOn) renderWires(wireAscii);
+
   // 4. choose a glyph per cell (+ animated background)
   const gu = glyphMat.uniforms;
+  gu.ftime.value = fxTime; gu.scramble.value = S.scramble; gu.wave.value = S.wave; gu.glitch.value = S.glitch;
+  gu.reveal.value = +S.reveal; gu.revealSpeed.value = S.revealSpeed; gu.wireCellOn.value = wireAscii ? 1 : 0;
   gu.useShade.value = useShade ? 1 : 0;
   gu.ss.value = S.ss; gu.rampLen.value = rampLen; gu.minIdx.value = S.keepDark ? 1 : 0;
   gu.contrast.value = S.contrast; gu.brightness.value = S.brightness; gu.gamma.value = S.gamma; gu.invert.value = S.invert ? 1 : 0;
@@ -1663,10 +1782,9 @@ function frame() {
   du.rampLen.value = rampLen; du.bgStart.value = bgStart; du.mode.value = +S.colorMode; du.crisp.value = S.crisp ? 1 : 0;
   du.sat.value = S.sat; du.normColor.value = S.normColor ? 1 : 0; du.bgAlpha.value = S.bgAlpha; du.bgMode.value = +S.bgMode;
   hexV(S.fg, du.fg.value); hexV(S.fg2, du.fg2.value); hexV(S.bg, du.bg.value); hexV(S.bgFx, du.bgFx.value);
-  const splatsOn = S.splat && splatLinks.length > 0;
-  if (splatsOn) renderSplats();
-  du.splatOn.value = splatsOn ? 1 : 0; du.blendMode.value = +S.blendMode; du.splatMix.value = S.splatMix;
-  du.splatDensity.value = S.splatDensity; du.blendScale.value = S.blendScale; du.time.value = fxTime;
+  du.wireOn.value = wireOn && S.wireBlend !== '2' ? 1 : 0; du.wireBlend.value = +S.wireBlend; du.wireMix.value = S.wireMix;
+  du.blendScale.value = S.blendScale; du.time.value = fxTime;
+  du.sparkle.value = S.sparkle; du.hueCycle.value = S.hueCycle; du.pulse.value = S.pulse;
   du.blendAmt.value = S.blendAnim ? 0.5 + 0.5 * Math.sin(fxTime * S.blendSpeed) : S.blendAmt;
   // depth: the model is normalised to a ~1.25 radius sphere at the origin
   const camD = camera.position.length();
@@ -1713,7 +1831,7 @@ function frame() {
 // ================================================================ start
 syncUI();
 refreshUser();
-setModel(primitive(S.shape));
+if (S.shape === 'template') loadTemplate(); else setModel(primitive(S.shape));
 layout();
 document.fonts.ready.then(relayout);
 requestAnimationFrame(frame);
